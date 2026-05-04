@@ -27,7 +27,7 @@ export default function About() {
             {/* desktop social buttons — slide in from the right */}
             <div className="fixed bottom-24 sm:bottom-28 right-5 z-50 hidden sm:flex flex-col gap-3">
                 <a
-                    href="https://www.instagram.com/damnbhavya/"
+                    href="https://www.instagram.com/inahospitalbed/"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="w-11 h-11 sm:w-14 sm:h-14 rounded-full bg-accent/80 text-fg flex items-center justify-center hover:bg-accent transition-all duration-500 cursor-pointer shadow-lg backdrop-blur-sm"
@@ -117,7 +117,7 @@ export default function About() {
                 {/* mobile social icons — inline at the bottom */}
                 <div className="mt-8 flex justify-center gap-4 sm:hidden animate-fade-up delay-5">
                     <a
-                        href="https://www.instagram.com/damnbhavya/"
+                        href="https://www.instagram.com/inahospitalbed/"
                         target="_blank"
                         rel="noopener noreferrer"
                         className="w-11 h-11 rounded-full bg-accent/80 text-fg flex items-center justify-center hover:bg-accent transition-all duration-200 cursor-pointer shadow-lg backdrop-blur-sm"
