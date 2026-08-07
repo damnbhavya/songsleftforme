@@ -1,5 +1,5 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { supabase, type Submission } from '../lib/supabase'
 import DedicationCard from '../components/DedicationCard'
 import HoverBoldText from '../components/HoverBoldText'
@@ -7,12 +7,14 @@ import ColorPickerFAB from '../components/ColorPickerFAB'
 import { Search, Filter, AudioLines } from 'lucide-react'
 
 export default function Home() {
+    const location = useLocation()
     const [submissions, setSubmissions] = useState<Submission[]>([])
     const [searchQuery, setSearchQuery] = useState('')
     const [searchFilter, setSearchFilter] = useState<'all' | 'name' | 'song'>('all')
     const [showFilterMenu, setShowFilterMenu] = useState(false)
     const [isLoading, setIsLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
+    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null)
     const filterRef = useRef<HTMLDivElement>(null)
 
     // close filter dropdown on outside click
@@ -26,6 +28,29 @@ export default function Home() {
         document.addEventListener('mousedown', handler)
         return () => document.removeEventListener('mousedown', handler)
     }, [showFilterMenu])
+
+    // show toast when redirected back from approve/reject
+    useEffect(() => {
+        const params = new URLSearchParams(location.search)
+        const action = params.get('action')
+        if (!action) return
+
+        const toastMap: Record<string, { message: string; type: 'success' | 'error' | 'info' }> = {
+            approved: { message: '✓ submission approved and live!', type: 'success' },
+            rejected: { message: 'submission rejected.', type: 'info' },
+            error:    { message: 'something went wrong. check Supabase logs.', type: 'error' },
+            invalid:  { message: 'invalid approval link.', type: 'error' },
+            unauthorized: { message: 'unauthorized.', type: 'error' },
+        }
+
+        const t = toastMap[action]
+        if (t) {
+            setToast(t)
+            // clean up the URL without reloading
+            window.history.replaceState({}, '', '/')
+            setTimeout(() => setToast(null), 4000)
+        }
+    }, [location.search])
 
 
     useEffect(() => {
@@ -70,6 +95,17 @@ export default function Home() {
 
     return (
         <div className="min-h-screen grid-bg">
+            {/* approval toast */}
+            {toast && (
+                <div className={`fixed bottom-6 left-1/2 -translate-x-1/2 z-[100] px-5 py-3 rounded-full text-sm font-semibold shadow-lg transition-all duration-300 ${
+                    toast.type === 'success' ? 'bg-accent text-fg' :
+                    toast.type === 'error'   ? 'bg-red-500/90 text-white' :
+                                              'bg-fg-dark/80 text-fg'
+                }`}>
+                    {toast.message}
+                </div>
+            )}
+
             <Link
                 to="/about"
                 className="fixed top-5 right-5 z-50 w-11 h-11 sm:w-14 sm:h-14 rounded-full bg-accent/80 text-fg flex items-center justify-center hover:bg-accent transition-all duration-200 cursor-pointer shadow-lg backdrop-blur-sm animate-fade-in"
