@@ -24,5 +24,6 @@ export interface Submission {
     message: string | null
     spotify_url: string
     song_title: string | null
+    status: 'pending' | 'approved' | 'rejected'
     created_at: string
 }

@@ -36,6 +36,7 @@ export default function Home() {
                 const { data, error: fetchError } = await supabase
                     .from('submissions')
                     .select('*')
+                    .eq('status', 'approved')
                     .order('created_at', { ascending: false })
 
                 if (fetchError) throw fetchError

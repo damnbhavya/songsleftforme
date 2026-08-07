@@ -60,7 +60,7 @@ export default function Create() {
             setSubmitSuccess(true)
             setTimeout(() => {
                 navigate('/')
-            }, 1500)
+            }, 4000)
         } catch (err: unknown) {
             console.error('Submit error:', err)
             setSubmitError('Something went wrong. Please try again.')
@@ -71,11 +71,32 @@ export default function Create() {
 
     if (submitSuccess) {
         return (
-            <div className="min-h-screen grid-bg flex items-center justify-center px-4">
-                <div className="text-center">
-                    <h2 className="text-4xl font-brand italic font-bold text-fg mb-3">your song is now out there.</h2>
-                    <p className="text-sm text-fg/40 mt-3">returning home...</p>
+            <div className="min-h-screen grid-bg flex items-center justify-center px-6">
+                <div className="text-center max-w-sm mx-auto animate-fade-up">
+                    <h2 className="text-3xl sm:text-4xl font-brand italic font-bold text-fg leading-snug mb-3">
+                        sent into the void.
+                    </h2>
+
+                    <p className="text-sm text-fg/60 font-medium max-w-xs mx-auto leading-relaxed">
+                        someone will see it soon — once it's been reviewed, it goes live.
+                    </p>
+
+                    {/* progress bar */}
+                    <div className="mt-8 w-32 mx-auto h-px bg-fg/15 rounded-full overflow-hidden">
+                        <div
+                            className="h-full bg-fg/35 rounded-full"
+                            style={{ animation: 'progress-fill 4s linear forwards' }}
+                        />
+                    </div>
+                    <p className="text-xs text-fg/25 mt-3 font-medium">returning home...</p>
                 </div>
+
+                <style>{`
+                    @keyframes progress-fill {
+                        from { width: 0% }
+                        to   { width: 100% }
+                    }
+                `}</style>
             </div>
         )
     }
