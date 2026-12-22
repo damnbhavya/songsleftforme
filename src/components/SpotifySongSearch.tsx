@@ -1,10 +1,17 @@
 import { useState, useEffect, useRef } from 'react'
-import { searchTracks, isSpotifySearchConfigured, type SpotifyTrack } from '../lib/spotify'
-import { isValidSpotifyUrl } from './SpotifyEmbed'
+import {
+    searchTracks,
+    isSpotifySearchConfigured,
+    isValidSpotifyUrl,
+    extractSpotifyTrackId,
+    getTrackById,
+    getSpotifyOEmbed,
+    type SpotifyTrack,
+} from '../lib/spotify'
 import { Search } from 'lucide-react'
 
 interface SpotifySongSearchProps {
-    onTrackSelect: (url: string, songTitle?: string) => void
+    onTrackSelect: (track: SpotifyTrack) => void
     currentUrl: string
     className?: string
 }
@@ -30,18 +37,44 @@ export default function SpotifySongSearch({ onTrackSelect, currentUrl, className
 
     // handles both text search (debounced) and direct link pasting
     useEffect(() => {
-        if (!query.trim()) {
+        const trimmed = query.trim()
+        if (!trimmed) {
             setResults([])
             setShowDropdown(false)
             return
         }
 
-        // if they pasted a spotify link, just use it directly
-        if (isValidSpotifyUrl(query.trim())) {
-            onTrackSelect(query.trim())
+        // if they pasted a spotify link, resolve its metadata so the player renders immediately
+        if (isValidSpotifyUrl(trimmed)) {
+            const trackId = extractSpotifyTrackId(trimmed)!
+            let cancelled = false
+            setIsSearching(true)
             setResults([])
             setShowDropdown(false)
-            return
+
+            ;(async () => {
+                let track = await getTrackById(trackId)
+                if (!track) {
+                    const oembed = await getSpotifyOEmbed(trimmed)
+                    track = {
+                        id: trackId,
+                        name: oembed?.title || 'Spotify track',
+                        artists: '',
+                        albumName: '',
+                        albumImage: oembed?.thumbnailUrl || '',
+                        url: `https://open.spotify.com/track/${trackId}`,
+                        previewUrl: null,
+                    }
+                }
+                if (!cancelled) {
+                    setIsSearching(false)
+                    onTrackSelect(track)
+                }
+            })()
+
+            return () => {
+                cancelled = true
+            }
         }
 
         if (!isSpotifySearchConfigured()) return
@@ -50,7 +83,7 @@ export default function SpotifySongSearch({ onTrackSelect, currentUrl, className
         clearTimeout(debounceTimerRef.current)
 
         debounceTimerRef.current = setTimeout(async () => {
-            const tracks = await searchTracks(query, 6)
+            const tracks = await searchTracks(trimmed, 6)
             setResults(tracks)
             setShowDropdown(tracks.length > 0)
             setIsSearching(false)
@@ -60,8 +93,8 @@ export default function SpotifySongSearch({ onTrackSelect, currentUrl, className
     }, [query, onTrackSelect])
 
     const handleSelectTrack = (track: SpotifyTrack) => {
-        onTrackSelect(track.url, `${track.name} — ${track.artists}`)
-        setQuery(track.name + ' — ' + track.artists)
+        onTrackSelect(track)
+        setQuery(track.artists ? `${track.name} — ${track.artists}` : track.name)
         setShowDropdown(false)
     }
 
@@ -104,7 +137,7 @@ export default function SpotifySongSearch({ onTrackSelect, currentUrl, className
                                 ) : (
                                     <div className="w-full h-full flex items-center justify-center text-fg/40">
                                         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                                            <path strokeLinecap="round" strokeLinejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+                                            <path strokeLinecap="round" strokeLinejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343-2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
                                         </svg>
                                     </div>
                                 )}

@@ -63,14 +63,7 @@ export default function ColorPickerFAB() {
         return () => document.removeEventListener('mousedown', handler)
     }, [open])
 
-    // flag before reload so we don't get into a loop
-    const safeReload = useCallback(() => {
-        sessionStorage.setItem('theme_reloading', '1')
-        location.reload()
-    }, [])
-
     const applyRegular = useCallback((t: typeof THEMES[0]) => {
-        const wasNewsprint = document.documentElement.classList.contains('theme-newsprint')
         document.documentElement.classList.remove('theme-newsprint', 'theme-aurora')
         setVar('--color-bg', t.bg); setVar('--color-bg-light', t.bgLight)
         setVar('--color-fg', t.fg); setVar('--color-fg-dark', t.dark)
@@ -80,9 +73,6 @@ export default function ColorPickerFAB() {
         applyCursors(t.dark)
         setOpen(false)
         try { localStorage.setItem('theme', t.name) } catch { }
-
-        // newsprint uses a different spotify embed theme, so we need a full page reload
-        if (wasNewsprint) { safeReload(); return }
 
         // track which themes the user has seen
         setVisited(prev => {
@@ -99,9 +89,9 @@ export default function ColorPickerFAB() {
             }
             return next
         })
-    }, [safeReload])
+    }, [])
 
-    const applyNewsprint = useCallback((userInitiated = false) => {
+    const applyNewsprint = useCallback(() => {
         const t = NEWSPRINT
         document.documentElement.classList.add('theme-newsprint')
         setVar('--color-bg', t.bg); setVar('--color-bg-light', t.bgLight)
@@ -112,18 +102,14 @@ export default function ColorPickerFAB() {
         applyCursors('#1A1A1A')
         setOpen(false)
         try { localStorage.setItem('theme', 'Newsprint') } catch { }
-        // reload needed so spotify embeds pick up the dark theme
-        if (userInitiated) safeReload()
-    }, [safeReload])
+    }, [])
 
     // restore saved theme on mount
     useEffect(() => {
-        sessionStorage.removeItem('theme_reloading')
-
         try {
             const saved = localStorage.getItem('theme')
             if (saved === 'Newsprint') {
-                applyNewsprint(false)
+                applyNewsprint()
             } else if (saved) {
                 const theme = THEMES.find(t => t.name === saved)
                 if (theme) applyRegular(theme)
@@ -155,7 +141,7 @@ export default function ColorPickerFAB() {
                     {/* only shows after the user has tried every theme */}
                     {secretUnlocked && (
                         <button
-                            onClick={() => applyNewsprint(true)}
+                            onClick={() => applyNewsprint()}
                             className={`w-9 h-9 rounded-full cursor-pointer hover:scale-125 transition-all duration-300 secret-theme-swatch ${justUnlocked ? 'secret-theme-reveal' : ''}`}
                             title="📰 Newsprint"
                         />

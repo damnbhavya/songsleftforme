@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useState, useCallback } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import DOMPurify from 'dompurify'
 import { supabase } from '../lib/supabase'
-import { isValidSpotifyUrl } from '../components/SpotifyEmbed'
+import { isValidSpotifyUrl, type SpotifyTrack } from '../lib/spotify'
+import { fetchItunesPreview } from '../lib/itunes'
 import SpotifySongSearch from '../components/SpotifySongSearch'
-import SpotifyEmbed from '../components/SpotifyEmbed'
+import SongPlayer from '../components/SongPlayer'
 import ColorPickerFAB from '../components/ColorPickerFAB'
 import HoverBoldText from '../components/HoverBoldText'
 import { ArrowLeft, AudioLines } from 'lucide-react'
@@ -12,15 +13,55 @@ import { ArrowLeft, AudioLines } from 'lucide-react'
 const MAX_MESSAGE_LENGTH = 80
 const MAX_NAME_LENGTH = 25
 
+function isMissingColumnError(error: { code?: string; message?: string }): boolean {
+    if (error.code === 'PGRST204' || error.code === '42703') return true
+    return /could not find the '.*' column|column .* does not exist/i.test(error.message || '')
+}
+
 export default function Create() {
     const navigate = useNavigate()
     const [recipientName, setRecipientName] = useState('')
     const [message, setMessage] = useState('')
-    const [spotifyUrl, setSpotifyUrl] = useState('')
-    const [songTitle, setSongTitle] = useState('')
+    const [selectedTrack, setSelectedTrack] = useState<SpotifyTrack | null>(null)
+    const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+    const [fallbackArt, setFallbackArt] = useState<string | null>(null)
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [submitError, setSubmitError] = useState<string | null>(null)
     const [submitSuccess, setSubmitSuccess] = useState(false)
+
+    const spotifyUrl = selectedTrack?.url || ''
+    const songTitle = selectedTrack
+        ? (selectedTrack.artists ? `${selectedTrack.name} — ${selectedTrack.artists}` : selectedTrack.name)
+        : ''
+
+    const handleTrackSelect = useCallback((track: SpotifyTrack) => {
+        setSelectedTrack(track)
+        setPreviewUrl(track.previewUrl || null)
+        setFallbackArt(null)
+
+        // Pre-fetch 30s iTunes preview in background so it plays instantly & gets cached in DB
+        if (!track.previewUrl && track.name) {
+            fetchItunesPreview(track.name, track.artists).then((itunes) => {
+                setSelectedTrack((current) => {
+                    if (!current || current.id !== track.id) return current
+                    if (itunes.previewUrl) setPreviewUrl(itunes.previewUrl)
+                    if (!current.albumImage && itunes.albumArt) setFallbackArt(itunes.albumArt)
+                    return current
+                })
+            })
+        }
+    }, [])
+
+    const handlePreviewResolved = useCallback((resolvedPreview: string | null, resolvedArt: string | null) => {
+        if (resolvedPreview) setPreviewUrl(resolvedPreview)
+        if (resolvedArt) setFallbackArt((prev) => prev || resolvedArt)
+    }, [])
+
+    const handleRemoveTrack = () => {
+        setSelectedTrack(null)
+        setPreviewUrl(null)
+        setFallbackArt(null)
+    }
 
     const charCount = message.length
     const isCharLimitExceeded = charCount > MAX_MESSAGE_LENGTH
@@ -45,12 +86,28 @@ export default function Create() {
                 ? DOMPurify.sanitize(recipientName.trim())
                 : 'someone'
 
-            const { error } = await supabase.from('submissions').insert({
+            const basePayload = {
                 recipient_name: sanitizedName,
                 message: sanitizedMessage,
                 spotify_url: spotifyUrl.trim(),
                 song_title: songTitle || null,
-            })
+            }
+
+            const extendedPayload = {
+                ...basePayload,
+                track_name: selectedTrack?.name || null,
+                artist_name: selectedTrack?.artists || null,
+                album_art: selectedTrack?.albumImage || fallbackArt || null,
+                preview_url: previewUrl || null,
+            }
+
+            let { error } = await supabase.from('submissions').insert(extendedPayload)
+
+            // Fallback gracefully if optional cache columns haven't been added to Supabase yet
+            if (error && isMissingColumnError(error)) {
+                const retry = await supabase.from('submissions').insert(basePayload)
+                error = retry.error
+            }
 
             if (error) {
                 console.error('Supabase error:', error)
@@ -147,12 +204,20 @@ export default function Create() {
                     </div>
 
                     <div className="mb-5">
-                        {spotifyUrl && isValidSpotifyUrl(spotifyUrl) ? (
+                        {selectedTrack && isValidSpotifyUrl(spotifyUrl) ? (
                             <div>
-                                <SpotifyEmbed url={spotifyUrl} compact />
+                                <SongPlayer
+                                    spotifyUrl={spotifyUrl}
+                                    songTitle={songTitle}
+                                    trackName={selectedTrack.name}
+                                    artistName={selectedTrack.artists}
+                                    albumArt={selectedTrack.albumImage || fallbackArt}
+                                    previewUrl={previewUrl}
+                                    onPreviewResolved={handlePreviewResolved}
+                                />
                                 <button
                                     type="button"
-                                    onClick={() => setSpotifyUrl('')}
+                                    onClick={handleRemoveTrack}
                                     className="mt-2 text-xs font-medium text-fg-dark/50 hover:text-fg-dark/80 transition-colors cursor-pointer"
                                 >
                                     remove
@@ -160,7 +225,7 @@ export default function Create() {
                             </div>
                         ) : (
                             <SpotifySongSearch
-                                onTrackSelect={(url, title) => { setSpotifyUrl(url); setSongTitle(title || '') }}
+                                onTrackSelect={handleTrackSelect}
                                 currentUrl={spotifyUrl}
                             />
                         )}

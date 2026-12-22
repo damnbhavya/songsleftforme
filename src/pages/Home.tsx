@@ -1,6 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { supabase, type Submission } from '../lib/supabase'
+import { extractSpotifyTrackId, getTracksByIds, type SpotifyTrack } from '../lib/spotify'
 import DedicationCard from '../components/DedicationCard'
 import HoverBoldText from '../components/HoverBoldText'
 import ColorPickerFAB from '../components/ColorPickerFAB'
@@ -9,6 +10,7 @@ import { Search, Filter, AudioLines } from 'lucide-react'
 export default function Home() {
     const location = useLocation()
     const [submissions, setSubmissions] = useState<Submission[]>([])
+    const [trackMetaMap, setTrackMetaMap] = useState<Map<string, SpotifyTrack>>(() => new Map())
     const [searchQuery, setSearchQuery] = useState('')
     const [searchFilter, setSearchFilter] = useState<'all' | 'name' | 'song'>('all')
     const [showFilterMenu, setShowFilterMenu] = useState(false)
@@ -66,7 +68,23 @@ export default function Home() {
                     .order('created_at', { ascending: false })
 
                 if (fetchError) throw fetchError
-                setSubmissions(data || [])
+                const rows = data || []
+                setSubmissions(rows)
+
+                // Batch-fetch Spotify metadata (up to 50/req, cached in localStorage)
+                // only for legacy rows that don't have cached track details in the DB yet
+                const uncachedTrackIds = rows
+                    .filter((s) => !s.album_art || !s.track_name || !s.artist_name)
+                    .map((s) => extractSpotifyTrackId(s.spotify_url))
+                    .filter((id): id is string => Boolean(id))
+
+                if (uncachedTrackIds.length > 0) {
+                    getTracksByIds(uncachedTrackIds).then((map) => {
+                        if (map.size > 0) {
+                            setTrackMetaMap(map)
+                        }
+                    })
+                }
             } catch (err) {
                 console.error('Failed to fetch submissions:', err)
                 setError('Could not load dedications. Please try again later.')
@@ -221,7 +239,7 @@ export default function Home() {
 
                         </p>
 
-                        <MasonryGrid items={filteredSubmissions} />
+                        <MasonryGrid items={filteredSubmissions} trackMetaMap={trackMetaMap} />
                     </>
                 )}
             </section>
@@ -235,7 +253,7 @@ export default function Home() {
 // (css columns don't preserve row order, so this does it manually)
 const GAP = 32
 
-function MasonryGrid({ items }: { items: Submission[] }) {
+function MasonryGrid({ items, trackMetaMap }: { items: Submission[]; trackMetaMap: Map<string, SpotifyTrack> }) {
     const [cols, setCols] = useState(3)
     const containerRef = useRef<HTMLDivElement>(null)
     const cardEls = useRef<Map<string, HTMLDivElement>>(new Map())
@@ -349,7 +367,13 @@ function MasonryGrid({ items }: { items: Submission[] }) {
                     className="card-reveal"
                     style={{ transitionDelay: `${(i % (cols * 2)) * 80}ms` }}
                 >
-                    <DedicationCard submission={submission} />
+                    <DedicationCard
+                        submission={submission}
+                        prefetchedMeta={(() => {
+                            const id = extractSpotifyTrackId(submission.spotify_url)
+                            return id ? trackMetaMap.get(id) ?? null : null
+                        })()}
+                    />
                 </div>
             ))}
         </div>
