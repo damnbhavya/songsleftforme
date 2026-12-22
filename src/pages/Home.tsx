@@ -29,17 +29,18 @@ export default function Home() {
         return () => document.removeEventListener('mousedown', handler)
     }, [showFilterMenu])
 
-    // show toast when redirected back from approve/reject
+    // show toast when redirected back from email moderation link
     useEffect(() => {
         const params = new URLSearchParams(location.search)
         const action = params.get('action')
         if (!action) return
 
         const toastMap: Record<string, { message: string; type: 'success' | 'error' | 'info' }> = {
+            removed:  { message: 'submission removed from the page.', type: 'info' },
             approved: { message: '✓ submission approved and live!', type: 'success' },
-            rejected: { message: 'submission rejected.', type: 'info' },
+            rejected: { message: 'submission removed.', type: 'info' },
             error:    { message: 'something went wrong. check Supabase logs.', type: 'error' },
-            invalid:  { message: 'invalid approval link.', type: 'error' },
+            invalid:  { message: 'invalid link.', type: 'error' },
             unauthorized: { message: 'unauthorized.', type: 'error' },
         }
 

@@ -1,5 +1,6 @@
 // Supabase Edge Function: approve-submission
-// Called when the admin taps Approve or Reject in the email.
+// Called when the admin taps Remove in the notification email
+// (also keeps approve/reject working for older emails).
 // Updates the submission's status in the database and redirects to the site.
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
@@ -13,20 +14,21 @@ const SITE_URL = Deno.env.get('SITE_URL') ?? 'https://songsleftfor.me'
 serve(async (req: Request) => {
   const url = new URL(req.url)
   const id = url.searchParams.get('id')
-  const action = url.searchParams.get('action') // 'approve' or 'reject'
+  const action = url.searchParams.get('action') // 'remove' (or legacy 'approve' / 'reject')
   const secret = url.searchParams.get('secret')
 
   // Validate inputs
-  if (!id || !action || !['approve', 'reject'].includes(action)) {
+  if (!id || !action || !['remove', 'approve', 'reject'].includes(action)) {
     return redirect(`${SITE_URL}/?action=invalid`)
   }
 
-  if (secret !== ACTION_SECRET) {
+  if (!ACTION_SECRET || secret !== ACTION_SECRET) {
     return redirect(`${SITE_URL}/?action=unauthorized`)
   }
 
   const supabase = createClient(supabaseUrl, supabaseServiceKey)
   const newStatus = action === 'approve' ? 'approved' : 'rejected'
+  const redirectAction = action === 'remove' ? 'removed' : newStatus
 
   const { error } = await supabase
     .from('submissions')
@@ -38,7 +40,7 @@ serve(async (req: Request) => {
     return redirect(`${SITE_URL}/?action=error`)
   }
 
-  return redirect(`${SITE_URL}/?action=${newStatus}`)
+  return redirect(`${SITE_URL}/?action=${redirectAction}`)
 })
 
 function redirect(url: string): Response {

@@ -78,7 +78,7 @@ export default function Create() {
                     </h2>
 
                     <p className="text-sm text-fg/60 font-medium max-w-xs mx-auto leading-relaxed">
-                        someone will see it soon — once it's been reviewed, it goes live.
+                        your song is live — someone will see it soon.
                     </p>
 
                     {/* progress bar */}
