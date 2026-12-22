@@ -27,13 +27,14 @@ interface ThemeColors {
     badgeText: string
 }
 
-// Logical design coordinates — rendered at EXPORT_SCALE (2x) for razor-sharp output
+// Logical design coordinates — rendered at EXPORT_SCALE (1.5x = 1620px wide)
+// Sharper than Instagram's native 1080px while staying fast to encode & share on mobile
 const DIMENSIONS: Record<AspectRatio, { width: number; height: number }> = {
     '1:1': { width: 1080, height: 1080 },
     '9:16': { width: 1080, height: 1920 },
 }
 
-const EXPORT_SCALE = 2
+const EXPORT_SCALE = 1.5
 
 export function getExportDimensions(ratio: AspectRatio) {
     const { width, height } = DIMENSIONS[ratio]
@@ -844,19 +845,13 @@ export async function renderDedicationCardCanvas(
     ctx.restore()
 }
 
-export async function generateDedicationCardFile(
-    data: ExportCardData,
-    ratio: AspectRatio,
-    options: ExportOptions = {}
-): Promise<{ file: File; blob: Blob; filename: string }> {
-    const canvas = document.createElement('canvas')
-    await renderDedicationCardCanvas(canvas, data, ratio, options)
+export interface CardAsset {
+    file: File
+    blob: Blob
+    filename: string
+}
 
-    const blob = await new Promise<Blob | null>((resolve) =>
-        canvas.toBlob((b) => resolve(b), 'image/png', 1.0)
-    )
-    if (!blob) throw new Error('Could not generate image')
-
+function buildCardFilename(data: ExportCardData, ratio: AspectRatio): string {
     const slug = (data.recipientName || 'someone')
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
@@ -864,12 +859,35 @@ export async function generateDedicationCardFile(
         .slice(0, 24) || 'dedication'
 
     const ratioSlug = ratio === '1:1' ? 'square' : 'story'
-    const filename = `songsleftfor-me-${slug}-${ratioSlug}.png`
+    return `songsleftfor-me-${slug}-${ratioSlug}.png`
+}
+
+export async function canvasToCardAsset(
+    canvas: HTMLCanvasElement,
+    data: ExportCardData,
+    ratio: AspectRatio
+): Promise<CardAsset> {
+    const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob((b) => resolve(b), 'image/png')
+    )
+    if (!blob) throw new Error('Could not generate image')
+
+    const filename = buildCardFilename(data, ratio)
     const file = new File([blob], filename, { type: 'image/png' })
     return { file, blob, filename }
 }
 
-function triggerBlobDownload(blob: Blob, filename: string): void {
+export async function generateDedicationCardFile(
+    data: ExportCardData,
+    ratio: AspectRatio,
+    options: ExportOptions = {}
+): Promise<CardAsset> {
+    const canvas = document.createElement('canvas')
+    await renderDedicationCardCanvas(canvas, data, ratio, options)
+    return canvasToCardAsset(canvas, data, ratio)
+}
+
+export function triggerBlobDownload(blob: Blob, filename: string): void {
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
@@ -889,38 +907,44 @@ export async function downloadDedicationCardImage(
     triggerBlobDownload(blob, filename)
 }
 
-export async function shareDedicationCardImage(
-    data: ExportCardData,
-    ratio: AspectRatio,
-    options: ExportOptions = {}
-): Promise<'shared' | 'cancelled' | 'downloaded'> {
-    const { file, blob, filename } = await generateDedicationCardFile(data, ratio, options)
-
-    const shareData: ShareData = {
-        files: [file],
-        title: `${data.trackName} — for ${data.recipientName}`,
-        text: `a song left for ${data.recipientName} on songsleftfor.me`,
-    }
-
+// Must be called directly inside a click handler with a pre-built CardAsset
+// so mobile browsers (Android Chrome / iOS Safari) keep the user gesture alive.
+export async function shareCardAsset(
+    asset: CardAsset,
+    data: ExportCardData
+): Promise<'shared' | 'cancelled' | 'downloaded' | 'failed'> {
     const canShareFiles =
         typeof navigator !== 'undefined' &&
         typeof navigator.share === 'function' &&
         typeof navigator.canShare === 'function' &&
-        navigator.canShare({ files: [file] })
+        navigator.canShare({ files: [asset.file] })
 
-    if (canShareFiles) {
-        try {
-            await navigator.share(shareData)
-            return 'shared'
-        } catch (err) {
-            if (err instanceof DOMException && err.name === 'AbortError') {
-                return 'cancelled'
-            }
-            // Fall through to download if OS share fails unexpectedly
-        }
+    if (!canShareFiles) {
+        triggerBlobDownload(asset.blob, asset.filename)
+        return 'downloaded'
     }
 
-    // Fallback for desktop browsers that don't support sharing image files
-    triggerBlobDownload(blob, filename)
-    return 'downloaded'
+    try {
+        await navigator.share({
+            files: [asset.file],
+            title: `${data.trackName} — for ${data.recipientName}`,
+            text: `a song left for ${data.recipientName} on songsleftfor.me`,
+        })
+        return 'shared'
+    } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+            return 'cancelled'
+        }
+        // Retry with files-only payload for apps/browsers that reject extra text fields
+        try {
+            await navigator.share({ files: [asset.file] })
+            return 'shared'
+        } catch (retryErr) {
+            if (retryErr instanceof DOMException && retryErr.name === 'AbortError') {
+                return 'cancelled'
+            }
+            console.error('Native share failed:', retryErr)
+            return 'failed'
+        }
+    }
 }

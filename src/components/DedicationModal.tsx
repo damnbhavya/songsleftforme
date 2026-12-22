@@ -3,9 +3,12 @@ import { createPortal } from 'react-dom'
 import { X, Download, Check, Loader2, Eye, EyeOff, Share2 } from 'lucide-react'
 import {
     renderDedicationCardCanvas,
-    downloadDedicationCardImage,
-    shareDedicationCardImage,
+    canvasToCardAsset,
+    triggerBlobDownload,
+    shareCardAsset,
+    generateDedicationCardFile,
     type AspectRatio,
+    type CardAsset,
     type ExportCardData,
 } from '../lib/exportCardImage'
 
@@ -23,11 +26,12 @@ export default function DedicationModal({ data, onClose }: DedicationModalProps)
     const [ratio, setRatio] = useState<AspectRatio>('1:1')
     const [showMessage, setShowMessage] = useState(true)
     const [isRendering, setIsRendering] = useState(true)
-    const [isSaving, setIsSaving] = useState(false)
+    const [isPreparingAsset, setIsPreparingAsset] = useState(false)
     const [saved, setSaved] = useState(false)
     const [isSharing, setIsSharing] = useState(false)
-    const [shareStatus, setShareStatus] = useState<'idle' | 'shared' | 'downloaded'>('idle')
+    const [shareStatus, setShareStatus] = useState<'idle' | 'shared' | 'downloaded' | 'failed'>('idle')
     const canvasRef = useRef<HTMLCanvasElement>(null)
+    const assetRef = useRef<CardAsset | null>(null)
     const hasMessage = Boolean(data.message?.trim())
 
     // Lock background scroll & allow Escape to close
@@ -46,18 +50,36 @@ export default function DedicationModal({ data, onClose }: DedicationModalProps)
         }
     }, [onClose])
 
-    // Render WYSIWYG 2x canvas preview whenever ratio, message toggle, or card data changes
+    // Render WYSIWYG canvas preview AND pre-encode the PNG File/Blob so
+    // Save is instant and Share keeps the mobile user gesture alive.
     useEffect(() => {
         const canvas = canvasRef.current
         if (!canvas) return
 
         let cancelled = false
+        assetRef.current = null
         setIsRendering(true)
+        setIsPreparingAsset(true)
 
         renderDedicationCardCanvas(canvas, data, ratio, { showMessage })
-            .catch((err) => console.error('Preview render failed:', err))
-            .finally(() => {
-                if (!cancelled) setIsRendering(false)
+            .then(async () => {
+                if (cancelled) return
+                setIsRendering(false)
+                try {
+                    const asset = await canvasToCardAsset(canvas, data, ratio)
+                    if (!cancelled) assetRef.current = asset
+                } catch (err) {
+                    console.error('Asset encoding failed:', err)
+                } finally {
+                    if (!cancelled) setIsPreparingAsset(false)
+                }
+            })
+            .catch((err) => {
+                console.error('Preview render failed:', err)
+                if (!cancelled) {
+                    setIsRendering(false)
+                    setIsPreparingAsset(false)
+                }
             })
 
         return () => {
@@ -66,36 +88,49 @@ export default function DedicationModal({ data, onClose }: DedicationModalProps)
     }, [data, ratio, showMessage])
 
     const handleSave = async () => {
-        if (isSaving || isSharing) return
-        setIsSaving(true)
-        setSaved(false)
         try {
-            await downloadDedicationCardImage(data, ratio, { showMessage })
+            let asset = assetRef.current
+            if (!asset) {
+                asset = canvasRef.current
+                    ? await canvasToCardAsset(canvasRef.current, data, ratio)
+                    : await generateDedicationCardFile(data, ratio, { showMessage })
+                assetRef.current = asset
+            }
+            triggerBlobDownload(asset.blob, asset.filename)
             setSaved(true)
-            setTimeout(() => setSaved(false), 2000)
+            setTimeout(() => setSaved(false), 1800)
         } catch (err) {
             console.error('Failed to save image:', err)
-        } finally {
-            setIsSaving(false)
         }
     }
 
-    const handleShare = async () => {
-        if (isSharing || isSaving) return
+    const handleShare = () => {
+        if (isSharing || !assetRef.current) return
+        const readyAsset = assetRef.current
+
+        // Invoke shareCardAsset synchronously inside the click handler (no await before it!)
+        // so Android Chrome / iOS Safari open the native share sheet instead of losing user activation.
         setIsSharing(true)
         setShareStatus('idle')
-        try {
-            const result = await shareDedicationCardImage(data, ratio, { showMessage })
-            if (result === 'shared' || result === 'downloaded') {
-                setShareStatus(result)
+
+        shareCardAsset(readyAsset, data)
+            .then((result) => {
+                if (result !== 'cancelled') {
+                    setShareStatus(result)
+                    setTimeout(() => setShareStatus('idle'), 2400)
+                }
+            })
+            .catch((err) => {
+                console.error('Failed to share image:', err)
+                setShareStatus('failed')
                 setTimeout(() => setShareStatus('idle'), 2400)
-            }
-        } catch (err) {
-            console.error('Failed to share image:', err)
-        } finally {
-            setIsSharing(false)
-        }
+            })
+            .finally(() => {
+                setIsSharing(false)
+            })
     }
+
+    const isBusy = isRendering || isPreparingAsset
 
     const previewAspectClass =
         ratio === '1:1'
@@ -199,15 +234,10 @@ export default function DedicationModal({ data, onClose }: DedicationModalProps)
                     <button
                         type="button"
                         onClick={handleSave}
-                        disabled={isSaving || isSharing || isRendering}
+                        disabled={isRendering || isSharing}
                         className="dedication-modal-save flex items-center gap-2 h-11 px-6 rounded-full bg-card-bg text-fg-dark text-sm font-bold hover:bg-card-bg-hover active:scale-95 transition-all duration-150 shadow-xl cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                     >
-                        {isSaving ? (
-                            <>
-                                <Loader2 className="w-4 h-4 animate-spin" />
-                                saving…
-                            </>
-                        ) : saved ? (
+                        {saved ? (
                             <>
                                 <Check className="w-4 h-4" strokeWidth={2.75} />
                                 saved!
@@ -223,13 +253,18 @@ export default function DedicationModal({ data, onClose }: DedicationModalProps)
                     <button
                         type="button"
                         onClick={handleShare}
-                        disabled={isSharing || isSaving || isRendering}
+                        disabled={isBusy || isSharing}
                         className="dedication-modal-share flex items-center gap-2 h-11 px-6 rounded-full bg-accent text-fg text-sm font-bold hover:bg-accent-hover active:scale-95 transition-all duration-150 shadow-xl cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                     >
-                        {isSharing ? (
+                        {isPreparingAsset && !isRendering ? (
                             <>
                                 <Loader2 className="w-4 h-4 animate-spin" />
-                                preparing…
+                                ready…
+                            </>
+                        ) : isSharing ? (
+                            <>
+                                <Loader2 className="w-4 h-4 animate-spin" />
+                                sharing…
                             </>
                         ) : shareStatus === 'shared' ? (
                             <>
@@ -240,6 +275,11 @@ export default function DedicationModal({ data, onClose }: DedicationModalProps)
                             <>
                                 <Check className="w-4 h-4" strokeWidth={2.75} />
                                 saved to share
+                            </>
+                        ) : shareStatus === 'failed' ? (
+                            <>
+                                <X className="w-4 h-4" strokeWidth={2.75} />
+                                couldn&apos;t share
                             </>
                         ) : (
                             <>
