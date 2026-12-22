@@ -508,9 +508,9 @@ export async function renderDedicationCardCanvas(
 
     drawBackground(ctx, theme, W, H)
 
-    // ─── Top Brand Header (both formats) ───
+    // ─── Top Brand Header (both formats; 9:16 respects Instagram Story top safe zone) ───
     const headerFontSize = ratio === '9:16' ? 92 : 74
-    const headerCenterY = ratio === '9:16' ? 196 : 138
+    const headerCenterY = ratio === '9:16' ? 292 : 138
 
     ctx.save()
     ctx.textAlign = 'center'
@@ -518,73 +518,86 @@ export async function renderDedicationCardCanvas(
     ctx.font = `italic 600 ${headerFontSize}px "SourceSerif4", Georgia, serif`
     ctx.fillStyle = theme.isNewsprint ? theme.fgDark : hexToRgba(theme.fg, 0.97)
     ctx.fillText('songs left for me', W / 2, headerCenterY)
-
-    // Subheading tagline on 9:16
-    if (ratio === '9:16') {
-        ctx.font = `500 32px "CabinetGrotesk", system-ui, sans-serif`
-        ctx.fillStyle = theme.isNewsprint ? 'rgba(26, 26, 26, 0.62)' : hexToRgba(theme.fg, 0.82)
-        ctx.fillText('for songs you never had the courage to send.', W / 2, headerCenterY + 74)
-    }
     ctx.restore()
 
-    // ─── Footer Link (both formats) ───
-    const footerY = ratio === '9:16' ? H - 108 : H - 82
+    // ─── Footer Link (both formats; 9:16 respects Instagram Story bottom safe zone) ───
+    const footerY = ratio === '9:16' ? H - 230 : H - 82
 
     // Safe vertical window between top header and bottom footer
-    const windowTop = ratio === '9:16' ? 328 : 210
-    const windowBottom = footerY - (ratio === '9:16' ? 76 : 64)
+    const windowTop = ratio === '9:16' ? 372 : 210
+    const windowBottom = footerY - (ratio === '9:16' ? 58 : 64)
     const windowCenterY = (windowTop + windowBottom) / 2
 
     if (ratio === '9:16') {
-        // ─── 9:16 Vertical Showcase Layout (accented song box + big art, details below, message below) ───
-        const cardW = 900
-        const cardPadX = 60
-        const cardPadTop = 52
-        const cardPadBottom = 52
-        const innerW = cardW - cardPadX * 2
-        const cardRadius = theme.isNewsprint ? 0 : 52
+        // ─── 9:16 Instagram Story Layout (safe-zone padded, equal art padding on top/left/right) ───
+        const maxCardH = windowBottom - windowTop
+        const cardPadX = 48
+        const cardPadTop = 46
+        const cardPadBottom = 44
+        const cardRadius = theme.isNewsprint ? 0 : 48
 
-        const pillH = 72
-        const gapAfterHeader = 38
+        const pillH = 68
+        const gapAfterHeader = 32
 
-        const msgFontSize = 42
-        const msgLineHeight = Math.round(msgFontSize * 1.42)
+        const msgFontSize = 39
+        const msgLineHeight = Math.round(msgFontSize * 1.4)
         ctx.font = `500 ${msgFontSize}px "CabinetGrotesk", system-ui, sans-serif`
-        const msgLines = cleanMessage ? wrapText(ctx, cleanMessage, innerW - 24, 5) : []
 
-        // Accented inner song card containing album art + title + artist + soundwave
-        const songBoxPadX = 40
-        const songBoxPadTop = 40
-        const songBoxPadBottom = 38
-        const songBoxRadius = theme.isNewsprint ? 0 : 36
-        const maxArtInBox = innerW - songBoxPadX * 2
-        const artSize = msgLines.length > 0 ? Math.min(540, maxArtInBox) : Math.min(640, maxArtInBox)
-        const artRadius = theme.isNewsprint ? 0 : 24
+        // Equal padding around top, left, and right of the album art
+        const songBoxPad = 34
+        const songBoxPadX = songBoxPad
+        const songBoxPadTop = songBoxPad
+        const songBoxPadBottom = 32
+        const songBoxRadius = theme.isNewsprint ? 0 : 34
+        const artRadius = theme.isNewsprint ? 0 : 22
 
-        const gapAfterArt = 32
-        const titleBlockH = 54
-        const artistBlockH = 40
-        const waveBlockH = 38
-        const songBoxH =
-            songBoxPadTop +
-            artSize +
-            gapAfterArt +
-            titleBlockH +
-            artistBlockH +
-            waveBlockH +
-            songBoxPadBottom
+        const gapAfterArt = 28
+        const titleBlockH = 52
+        const artistBlockH = 38
+        const waveBlockH = 36
 
-        const gapAfterSongBox = msgLines.length > 0 ? 38 : 0
-        const msgHeight = msgLines.length * msgLineHeight
+        // Pick the largest card width whose square art + text fits cleanly inside the safe zone
+        const candidateWidths = [800, 760, 720, 680, 640]
+        let cardW = candidateWidths[candidateWidths.length - 1]
+        let innerW = cardW - cardPadX * 2
+        let artSize = innerW - songBoxPad * 2
+        let msgLines: string[] = []
+        let songBoxH = 0
+        let gapAfterSongBox = 0
+        let cardH = 0
 
-        const cardH =
-            cardPadTop +
-            pillH +
-            gapAfterHeader +
-            songBoxH +
-            gapAfterSongBox +
-            msgHeight +
-            cardPadBottom
+        for (const w of candidateWidths) {
+            const testInnerW = w - cardPadX * 2
+            const testArtSize = testInnerW - songBoxPad * 2
+            const testMsgLines = cleanMessage ? wrapText(ctx, cleanMessage, testInnerW - 12, 5) : []
+            const testSongBoxH =
+                songBoxPadTop +
+                testArtSize +
+                gapAfterArt +
+                titleBlockH +
+                artistBlockH +
+                waveBlockH +
+                songBoxPadBottom
+            const testGapAfterSong = testMsgLines.length > 0 ? 32 : 0
+            const testCardH =
+                cardPadTop +
+                pillH +
+                gapAfterHeader +
+                testSongBoxH +
+                testGapAfterSong +
+                testMsgLines.length * msgLineHeight +
+                cardPadBottom
+
+            cardW = w
+            innerW = testInnerW
+            artSize = testArtSize
+            msgLines = testMsgLines
+            songBoxH = testSongBoxH
+            gapAfterSongBox = testGapAfterSong
+            cardH = testCardH
+
+            if (testCardH <= maxCardH) break
+        }
 
         const cardX = (W - cardW) / 2
         const cardY = windowCenterY - cardH / 2
@@ -821,7 +834,7 @@ export async function renderDedicationCardCanvas(
         }
     }
 
-    // ─── Bottom Website Link (all three formats) ───
+    // ─── Bottom Website Link (both formats) ───
     ctx.save()
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
@@ -831,11 +844,11 @@ export async function renderDedicationCardCanvas(
     ctx.restore()
 }
 
-export async function downloadDedicationCardImage(
+export async function generateDedicationCardFile(
     data: ExportCardData,
     ratio: AspectRatio,
     options: ExportOptions = {}
-): Promise<void> {
+): Promise<{ file: File; blob: Blob; filename: string }> {
     const canvas = document.createElement('canvas')
     await renderDedicationCardCanvas(canvas, data, ratio, options)
 
@@ -850,13 +863,64 @@ export async function downloadDedicationCardImage(
         .replace(/^-|-$/g, '')
         .slice(0, 24) || 'dedication'
 
-    const ratioSlug = ratio.replace(':', 'x')
+    const ratioSlug = ratio === '1:1' ? 'square' : 'story'
+    const filename = `songsleftfor-me-${slug}-${ratioSlug}.png`
+    const file = new File([blob], filename, { type: 'image/png' })
+    return { file, blob, filename }
+}
+
+function triggerBlobDownload(blob: Blob, filename: string): void {
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = `songsleftfor-me-${slug}-${ratioSlug}.png`
+    link.download = filename
     document.body.appendChild(link)
     link.click()
     link.remove()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+export async function downloadDedicationCardImage(
+    data: ExportCardData,
+    ratio: AspectRatio,
+    options: ExportOptions = {}
+): Promise<void> {
+    const { blob, filename } = await generateDedicationCardFile(data, ratio, options)
+    triggerBlobDownload(blob, filename)
+}
+
+export async function shareDedicationCardImage(
+    data: ExportCardData,
+    ratio: AspectRatio,
+    options: ExportOptions = {}
+): Promise<'shared' | 'cancelled' | 'downloaded'> {
+    const { file, blob, filename } = await generateDedicationCardFile(data, ratio, options)
+
+    const shareData: ShareData = {
+        files: [file],
+        title: `${data.trackName} — for ${data.recipientName}`,
+        text: `a song left for ${data.recipientName} on songsleftfor.me`,
+    }
+
+    const canShareFiles =
+        typeof navigator !== 'undefined' &&
+        typeof navigator.share === 'function' &&
+        typeof navigator.canShare === 'function' &&
+        navigator.canShare({ files: [file] })
+
+    if (canShareFiles) {
+        try {
+            await navigator.share(shareData)
+            return 'shared'
+        } catch (err) {
+            if (err instanceof DOMException && err.name === 'AbortError') {
+                return 'cancelled'
+            }
+            // Fall through to download if OS share fails unexpectedly
+        }
+    }
+
+    // Fallback for desktop browsers that don't support sharing image files
+    triggerBlobDownload(blob, filename)
+    return 'downloaded'
 }

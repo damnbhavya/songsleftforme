@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { X, Download, Check, Loader2, Eye, EyeOff } from 'lucide-react'
+import { X, Download, Check, Loader2, Eye, EyeOff, Share2 } from 'lucide-react'
 import {
     renderDedicationCardCanvas,
     downloadDedicationCardImage,
+    shareDedicationCardImage,
     type AspectRatio,
     type ExportCardData,
 } from '../lib/exportCardImage'
@@ -14,8 +15,8 @@ interface DedicationModalProps {
 }
 
 const RATIOS: { id: AspectRatio; label: string; boxClass: string }[] = [
-    { id: '1:1', label: '1:1', boxClass: 'w-3.5 h-3.5' },
-    { id: '9:16', label: '9:16', boxClass: 'w-2.5 h-[17px]' },
+    { id: '1:1', label: 'square', boxClass: 'w-3.5 h-3.5' },
+    { id: '9:16', label: 'story', boxClass: 'w-2.5 h-[17px]' },
 ]
 
 export default function DedicationModal({ data, onClose }: DedicationModalProps) {
@@ -24,6 +25,8 @@ export default function DedicationModal({ data, onClose }: DedicationModalProps)
     const [isRendering, setIsRendering] = useState(true)
     const [isSaving, setIsSaving] = useState(false)
     const [saved, setSaved] = useState(false)
+    const [isSharing, setIsSharing] = useState(false)
+    const [shareStatus, setShareStatus] = useState<'idle' | 'shared' | 'downloaded'>('idle')
     const canvasRef = useRef<HTMLCanvasElement>(null)
     const hasMessage = Boolean(data.message?.trim())
 
@@ -63,7 +66,7 @@ export default function DedicationModal({ data, onClose }: DedicationModalProps)
     }, [data, ratio, showMessage])
 
     const handleSave = async () => {
-        if (isSaving) return
+        if (isSaving || isSharing) return
         setIsSaving(true)
         setSaved(false)
         try {
@@ -77,10 +80,27 @@ export default function DedicationModal({ data, onClose }: DedicationModalProps)
         }
     }
 
+    const handleShare = async () => {
+        if (isSharing || isSaving) return
+        setIsSharing(true)
+        setShareStatus('idle')
+        try {
+            const result = await shareDedicationCardImage(data, ratio, { showMessage })
+            if (result === 'shared' || result === 'downloaded') {
+                setShareStatus(result)
+                setTimeout(() => setShareStatus('idle'), 2400)
+            }
+        } catch (err) {
+            console.error('Failed to share image:', err)
+        } finally {
+            setIsSharing(false)
+        }
+    }
+
     const previewAspectClass =
         ratio === '1:1'
-            ? 'aspect-square max-h-[66vh]'
-            : 'aspect-[9/16] max-h-[70vh]'
+            ? 'aspect-square max-h-[58vh] sm:max-h-[62vh]'
+            : 'aspect-[9/16] max-h-[62vh] sm:max-h-[66vh]'
 
     return createPortal(
         <div
@@ -106,7 +126,7 @@ export default function DedicationModal({ data, onClose }: DedicationModalProps)
             {/* Modal inner stack */}
             <div
                 onClick={(e) => e.stopPropagation()}
-                className="flex flex-col items-center gap-4 max-w-full animate-[modalPop_0.24s_ease-out]"
+                className="flex flex-col items-center gap-3.5 max-w-full animate-[modalPop_0.24s_ease-out]"
             >
                 {/* Live WYSIWYG image preview */}
                 <div
@@ -123,31 +143,29 @@ export default function DedicationModal({ data, onClose }: DedicationModalProps)
                     )}
                 </div>
 
-                {/* Ratio picker + Message toggle + Save action bar */}
-                <div className="dedication-modal-bar flex flex-wrap items-center justify-center gap-2 sm:gap-2.5 bg-card-bg/95 backdrop-blur-md p-2 rounded-full shadow-xl border border-black/5">
-                    <div className="flex items-center gap-1">
-                        {RATIOS.map((r) => {
-                            const active = ratio === r.id
-                            return (
-                                <button
-                                    key={r.id}
-                                    type="button"
-                                    onClick={() => setRatio(r.id)}
-                                    className={`dedication-modal-ratio flex items-center gap-1.5 h-10 px-3.5 rounded-full text-sm font-bold transition-all duration-150 cursor-pointer ${
-                                        active
-                                            ? 'bg-accent text-fg shadow-sm'
-                                            : 'text-fg-dark/70 hover:text-fg-dark hover:bg-black/5'
-                                    }`}
-                                >
-                                    <span
-                                        className={`${r.boxClass} rounded-[3px] border-[1.75px] border-current inline-block flex-shrink-0`}
-                                        aria-hidden="true"
-                                    />
-                                    {r.label}
-                                </button>
-                            )
-                        })}
-                    </div>
+                {/* Row 1: Format + Message options */}
+                <div className="dedication-modal-bar flex flex-wrap items-center justify-center gap-1.5 bg-card-bg/95 backdrop-blur-md p-1.5 rounded-full shadow-xl border border-black/5">
+                    {RATIOS.map((r) => {
+                        const active = ratio === r.id
+                        return (
+                            <button
+                                key={r.id}
+                                type="button"
+                                onClick={() => setRatio(r.id)}
+                                className={`dedication-modal-ratio flex items-center gap-1.5 h-10 px-4 rounded-full text-sm font-bold transition-all duration-150 cursor-pointer ${
+                                    active
+                                        ? 'bg-accent text-fg shadow-sm'
+                                        : 'text-fg-dark/70 hover:text-fg-dark hover:bg-black/5'
+                                }`}
+                            >
+                                <span
+                                    className={`${r.boxClass} rounded-[3px] border-[1.75px] border-current inline-block flex-shrink-0`}
+                                    aria-hidden="true"
+                                />
+                                {r.label}
+                            </button>
+                        )
+                    })}
 
                     {hasMessage && (
                         <button
@@ -155,7 +173,7 @@ export default function DedicationModal({ data, onClose }: DedicationModalProps)
                             onClick={() => setShowMessage((prev) => !prev)}
                             title={showMessage ? 'Hide message' : 'Show message'}
                             aria-pressed={!showMessage}
-                            className={`dedication-modal-toggle flex items-center gap-1.5 h-10 px-3.5 rounded-full text-sm font-bold transition-all duration-150 cursor-pointer ${
+                            className={`dedication-modal-toggle flex items-center gap-1.5 h-10 px-4 rounded-full text-sm font-bold transition-all duration-150 cursor-pointer ${
                                 showMessage
                                     ? 'bg-black/[0.07] text-fg-dark/85 hover:bg-black/[0.12] hover:text-fg-dark'
                                     : 'bg-accent/18 text-fg-dark hover:bg-accent/25'
@@ -174,12 +192,15 @@ export default function DedicationModal({ data, onClose }: DedicationModalProps)
                             )}
                         </button>
                     )}
+                </div>
 
+                {/* Row 2: Save + Direct share actions (separate from options) */}
+                <div className="dedication-modal-actions flex items-center justify-center gap-2.5">
                     <button
                         type="button"
                         onClick={handleSave}
-                        disabled={isSaving || isRendering}
-                        className="dedication-modal-save flex items-center gap-2 h-10 px-5 rounded-full bg-accent text-fg text-sm font-bold hover:bg-accent-hover active:scale-95 transition-all duration-150 shadow-sm cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                        disabled={isSaving || isSharing || isRendering}
+                        className="dedication-modal-save flex items-center gap-2 h-11 px-6 rounded-full bg-card-bg text-fg-dark text-sm font-bold hover:bg-card-bg-hover active:scale-95 transition-all duration-150 shadow-xl cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                     >
                         {isSaving ? (
                             <>
@@ -194,7 +215,36 @@ export default function DedicationModal({ data, onClose }: DedicationModalProps)
                         ) : (
                             <>
                                 <Download className="w-4 h-4" strokeWidth={2.5} />
-                                save image
+                                save
+                            </>
+                        )}
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={handleShare}
+                        disabled={isSharing || isSaving || isRendering}
+                        className="dedication-modal-share flex items-center gap-2 h-11 px-6 rounded-full bg-accent text-fg text-sm font-bold hover:bg-accent-hover active:scale-95 transition-all duration-150 shadow-xl cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                    >
+                        {isSharing ? (
+                            <>
+                                <Loader2 className="w-4 h-4 animate-spin" />
+                                preparing…
+                            </>
+                        ) : shareStatus === 'shared' ? (
+                            <>
+                                <Check className="w-4 h-4" strokeWidth={2.75} />
+                                shared!
+                            </>
+                        ) : shareStatus === 'downloaded' ? (
+                            <>
+                                <Check className="w-4 h-4" strokeWidth={2.75} />
+                                saved to share
+                            </>
+                        ) : (
+                            <>
+                                <Share2 className="w-4 h-4" strokeWidth={2.5} />
+                                share
                             </>
                         )}
                     </button>
