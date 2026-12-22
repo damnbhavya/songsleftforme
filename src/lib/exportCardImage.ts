@@ -314,10 +314,11 @@ function drawCardHeaderRow(
     pillH: number
 ) {
     const pillLabel = `To: ${recipientName || 'someone'}`
-    ctx.font = `700 29px "CabinetGrotesk", system-ui, sans-serif`
-    const maxPillW = innerW - 210
-    const displayPillText = truncateText(ctx, pillLabel, maxPillW - 56)
-    const pillW = Math.min(maxPillW, ctx.measureText(displayPillText).width + 56)
+    ctx.font = `700 36px "CabinetGrotesk", system-ui, sans-serif`
+    const maxPillW = innerW - 240
+    const pillPadX = 32
+    const displayPillText = truncateText(ctx, pillLabel, maxPillW - pillPadX * 2)
+    const pillW = Math.min(maxPillW, ctx.measureText(displayPillText).width + pillPadX * 2)
 
     ctx.save()
     roundRectPath(ctx, x, y, pillW, pillH, theme.isNewsprint ? 0 : pillH / 2)
@@ -337,10 +338,10 @@ function drawCardHeaderRow(
     ctx.fillStyle = theme.badgeText
     ctx.textBaseline = 'middle'
     ctx.textAlign = 'left'
-    ctx.fillText(displayPillText, x + 28, y + pillH / 2 + 1)
+    ctx.fillText(displayPillText, x + pillPadX, y + pillH / 2 + 1)
 
-    ctx.font = `600 26px "CabinetGrotesk", system-ui, sans-serif`
-    ctx.fillStyle = hexToRgba(theme.fgDark, 0.58)
+    ctx.font = `600 32px "CabinetGrotesk", system-ui, sans-serif`
+    ctx.fillStyle = hexToRgba(theme.fgDark, 0.62)
     ctx.textAlign = 'right'
     ctx.fillText(dateStr, x + innerW, y + pillH / 2 + 1)
     ctx.restore()
@@ -543,7 +544,7 @@ export async function renderDedicationCardCanvas(
         const innerW = cardW - cardPadX * 2
         const cardRadius = theme.isNewsprint ? 0 : 52
 
-        const pillH = 62
+        const pillH = 72
         const gapAfterHeader = 38
 
         const msgFontSize = 42
@@ -699,7 +700,7 @@ export async function renderDedicationCardCanvas(
         const innerW = cardW - cardPadX * 2
         const cardRadius = theme.isNewsprint ? 0 : 48
 
-        const pillH = 60
+        const pillH = 68
         const gapAfterHeader = 36
 
         const playerH = 184
