@@ -144,7 +144,7 @@ export default function Home() {
 
                 <div className="mt-10">
                     <SparkleHover compact>
-                        <p className="text-xl sm:text-2lg text-fg/90 max-w-lg mx-auto animate-fade-up delay-1">
+                        <p className="text-md sm:text-2xl text-fg/90 max-w-xl mx-auto animate-fade-up delay-1">
                             <HoverBoldText text="for songs you never had the courage to send." baseWeight={400} hoverWeight={1000} radius={3} />
                         </p>
                     </SparkleHover>
