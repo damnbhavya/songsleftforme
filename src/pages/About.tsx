@@ -143,7 +143,7 @@ export default function About() {
                 </article>
 
                 {/* subtle feature chips */}
-                <div className="flex flex-wrap items-center justify-center gap-5 animate-fade-up delay-2">
+                <div className="pb-50 flex flex-wrap items-center justify-center gap-5 animate-fade-up delay-2">
                     {DETAILS.map(({ icon: Icon, label }) => (
                         <span
                             key={label}
@@ -190,12 +190,12 @@ export default function About() {
                 </section>
 
                 {/* CTA */}
-                <section className="text-center pt-2 animate-fade-up delay-4">
+                <section className="text-center pt-20 animate-fade-up delay-4">
                     <div className="mb-5">
                         <SparkleHover compact>
-                            <h2 className="text-5xl sm:text-6xl font-brand italic text-fg whitespace-nowrap">
+                            <p className="text-md sm:text-2xl text-fg/90 max-w-xl mx-auto animate-fade-up delay-1">
                                 <HoverBoldText text="have a song to share?" baseWeight={400} hoverWeight={800} radius={3} />
-                            </h2>
+                            </p>
                         </SparkleHover>
                     </div>
                     <Link
