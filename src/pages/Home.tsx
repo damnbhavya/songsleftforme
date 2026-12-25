@@ -5,6 +5,7 @@ import { extractSpotifyTrackId, getTracksByIds, type SpotifyTrack } from '../lib
 import DedicationCard from '../components/DedicationCard'
 import HoverBoldText from '../components/HoverBoldText'
 import ColorPickerFAB from '../components/ColorPickerFAB'
+import { SparkleHover } from '../components/TwinklingSparkles'
 import { Search, Filter, AudioLines } from 'lucide-react'
 
 export default function Home() {
@@ -38,11 +39,11 @@ export default function Home() {
         if (!action) return
 
         const toastMap: Record<string, { message: string; type: 'success' | 'error' | 'info' }> = {
-            removed:  { message: 'submission removed from the page.', type: 'info' },
+            removed: { message: 'submission removed from the page.', type: 'info' },
             approved: { message: '✓ submission approved and live!', type: 'success' },
             rejected: { message: 'submission removed.', type: 'info' },
-            error:    { message: 'something went wrong. check Supabase logs.', type: 'error' },
-            invalid:  { message: 'invalid link.', type: 'error' },
+            error: { message: 'something went wrong. check Supabase logs.', type: 'error' },
+            invalid: { message: 'invalid link.', type: 'error' },
             unauthorized: { message: 'unauthorized.', type: 'error' },
         }
 
@@ -116,11 +117,10 @@ export default function Home() {
         <div className="min-h-screen grid-bg">
             {/* approval toast */}
             {toast && (
-                <div className={`fixed bottom-6 left-1/2 -translate-x-1/2 z-[100] px-5 py-3 rounded-full text-sm font-semibold shadow-lg transition-all duration-300 ${
-                    toast.type === 'success' ? 'bg-accent text-fg' :
-                    toast.type === 'error'   ? 'bg-red-500/90 text-white' :
-                                              'bg-fg-dark/80 text-fg'
-                }`}>
+                <div className={`fixed bottom-6 left-1/2 -translate-x-1/2 z-[100] px-5 py-3 rounded-full text-sm font-semibold shadow-lg transition-all duration-300 ${toast.type === 'success' ? 'bg-accent text-fg' :
+                        toast.type === 'error' ? 'bg-red-500/90 text-white' :
+                            'bg-fg-dark/80 text-fg'
+                    }`}>
                     {toast.message}
                 </div>
             )}
@@ -134,13 +134,21 @@ export default function Home() {
 
             {/* hero */}
             <section className="relative z-10 text-center pt-20 pb-8 sm:pb-12 px-4">
-                <h1 className="text-5xl sm:text-7xl md:text-9xl text-fg tracking-tight font-brand italic whitespace-nowrap animate-fade-up">
-                    <HoverBoldText text="songs left for me" baseWeight={400} hoverWeight={800} radius={3} />
-                </h1>
+                <div>
+                    <SparkleHover>
+                        <h1 className="text-5xl sm:text-7xl md:text-9xl text-fg tracking-tight font-brand italic whitespace-nowrap animate-fade-up">
+                            <HoverBoldText text="songs left for me" baseWeight={400} hoverWeight={800} radius={3} />
+                        </h1>
+                    </SparkleHover>
+                </div>
 
-                <p className="mt-10 text-xl sm:text-2xl text-fg/90 max-w-lg mx-auto animate-fade-up delay-1">
-                    <HoverBoldText text="for songs you never had the courage to send." baseWeight={400} hoverWeight={1000} radius={3} />
-                </p>
+                <div className="mt-10">
+                    <SparkleHover compact>
+                        <p className="text-xl sm:text-2xl text-fg/90 max-w-xl mx-auto animate-fade-up delay-1">
+                            <HoverBoldText text="for songs you never had the courage to send." baseWeight={400} hoverWeight={1000} radius={3} />
+                        </p>
+                    </SparkleHover>
+                </div>
 
                 <div className="mt-12 max-w-xl mx-auto flex flex-col sm:flex-row items-center gap-3 animate-fade-up delay-2">
                     <div className="w-full sm:flex-1 relative flex items-center gap-2">

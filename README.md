@@ -36,7 +36,7 @@ i built this because i've had so many songs i wanted to send to people but never
 | music | [spotify web api](https://developer.spotify.com/documentation/web-api) (client credentials) + [spotify iframe api](https://developer.spotify.com/documentation/embeds) |
 | sanitization | [dompurify](https://github.com/cure53/DOMPurify) |
 | icons | [lucide-react](https://lucide.dev) |
-| fonts | source serif 4 (headings), cabinet grotesk (body) — self-hosted |
+| fonts | source serif 4 (headings), bricolage grotesque (body) — self-hosted |
 | hosting | [vercel](https://vercel.com) |
 | analytics | [@vercel/analytics](https://vercel.com/analytics) |
 

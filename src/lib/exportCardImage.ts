@@ -1,4 +1,7 @@
-// Renders a crisp, high-resolution (2x) theme-aware PNG keepsake card for a dedication
+// Renders a fast, crisp, theme-aware JPEG keepsake card for a dedication.
+// Uses native Instagram/social dimensions (1080px wide), cached pattern tiles,
+// layered soft shadows (no slow mobile shadowBlur), and JPEG 0.94 so phones
+// render and encode in tens of milliseconds instead of seconds.
 
 export type AspectRatio = '1:1' | '9:16'
 
@@ -15,6 +18,13 @@ export interface ExportOptions {
     showMessage?: boolean
 }
 
+export interface CardAsset {
+    file: File
+    blob: Blob
+    objectUrl: string
+    filename: string
+}
+
 interface ThemeColors {
     bg: string
     bgLight: string
@@ -23,27 +33,35 @@ interface ThemeColors {
     accent: string
     cardBg: string
     isNewsprint: boolean
+    isDark: boolean
     playerText: string
     badgeText: string
 }
 
-// Logical design coordinates — rendered at EXPORT_SCALE (1.5x = 1620px wide)
-// Sharper than Instagram's native 1080px while staying fast to encode & share on mobile
+// Exact native Instagram/social sizes — sharp without wasting mobile CPU/RAM
 const DIMENSIONS: Record<AspectRatio, { width: number; height: number }> = {
     '1:1': { width: 1080, height: 1080 },
     '9:16': { width: 1080, height: 1920 },
 }
 
-const EXPORT_SCALE = 1.5
+const JPEG_QUALITY = 0.94
+const IMAGE_FETCH_TIMEOUT_MS = 4000
+const FONT_WAIT_TIMEOUT_MS = 1200
 
 export function getExportDimensions(ratio: AspectRatio) {
-    const { width, height } = DIMENSIONS[ratio]
-    return { width: width * EXPORT_SCALE, height: height * EXPORT_SCALE }
+    return DIMENSIONS[ratio]
+}
+
+export function isInAppBrowser(): boolean {
+    if (typeof navigator === 'undefined') return false
+    const ua = navigator.userAgent || ''
+    return /Instagram|FBAN|FBAV|FB_IAB|Snapchat|Line\/|MicroMessenger|Twitter|LinkedInApp|TikTok|BytedanceWebview/i.test(ua)
 }
 
 function readActiveTheme(): ThemeColors {
     const styles = getComputedStyle(document.documentElement)
     const isNewsprint = document.documentElement.classList.contains('theme-newsprint')
+    const isDark = document.documentElement.classList.contains('theme-dark')
     const get = (name: string, fallback: string) => styles.getPropertyValue(name).trim() || fallback
 
     if (isNewsprint) {
@@ -55,6 +73,7 @@ function readActiveTheme(): ThemeColors {
             accent: '#2A2A2A',
             cardBg: '#FFFDF8',
             isNewsprint: true,
+            isDark: false,
             playerText: '#F5F0E6',
             badgeText: '#F5F0E6',
         }
@@ -69,6 +88,7 @@ function readActiveTheme(): ThemeColors {
         accent: get('--color-accent', '#B71036'),
         cardBg: get('--color-card-bg', '#FFDAE2'),
         isNewsprint: false,
+        isDark,
         playerText: fg,
         badgeText: fg,
     }
@@ -230,16 +250,16 @@ function drawMusicNoteGlyph(
     ctx.restore()
 }
 
-function getHighResArtUrl(url: string): string {
-    // Spotify CDN: upgrade 300x300 (1e02) or 64x64 (4851) to 640x640 (b273)
+function getBestMobileArtUrl(url: string): string {
+    // Spotify CDN: upgrade tiny 64px or 300px to crisp 640px (fast ~120–200KB download)
     if (url.includes('scdn.co/image/') || url.includes('spotifycdn.com/image/')) {
         return url
             .replace('ab67616d00001e02', 'ab67616d0000b273')
             .replace('ab67616d00004851', 'ab67616d0000b273')
     }
-    // iTunes artwork: upgrade to 1200x1200
+    // iTunes artwork: cap at 600x600 (matches max rendered box without fetching huge 1200px files)
     if (url.includes('mzstatic.com/image/')) {
-        return url.replace(/\/\d+x\d+bb\./, '/1200x1200bb.')
+        return url.replace(/\/\d+x\d+bb\./, '/600x600bb.')
     }
     return url
 }
@@ -268,14 +288,19 @@ function drawCoverImage(
     ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h)
 }
 
-const imageCache = new Map<string, HTMLImageElement | null>()
+// Cache only successfully decoded images (never permanently cache transient mobile failures)
+const imageCache = new Map<string, HTMLImageElement>()
 
 async function fetchSingleCorsImage(url: string): Promise<HTMLImageElement | null> {
-    if (imageCache.has(url)) return imageCache.get(url) ?? null
+    const cached = imageCache.get(url)
+    if (cached) return cached
+
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), IMAGE_FETCH_TIMEOUT_MS)
 
     try {
-        const response = await fetch(url, { mode: 'cors' })
-        if (!response.ok) throw new Error('Image fetch failed')
+        const response = await fetch(url, { mode: 'cors', signal: controller.signal })
+        if (!response.ok) return null
         const blob = await response.blob()
         const objectUrl = URL.createObjectURL(blob)
 
@@ -289,19 +314,31 @@ async function fetchSingleCorsImage(url: string): Promise<HTMLImageElement | nul
         imageCache.set(url, img)
         return img
     } catch {
-        imageCache.set(url, null)
         return null
+    } finally {
+        clearTimeout(timer)
     }
 }
 
 async function loadBestCorsImage(url: string | null): Promise<HTMLImageElement | null> {
     if (!url) return null
-    const highRes = getHighResArtUrl(url)
-    if (highRes !== url) {
-        const img = await fetchSingleCorsImage(highRes)
+    const bestUrl = getBestMobileArtUrl(url)
+    if (bestUrl !== url) {
+        const img = await fetchSingleCorsImage(bestUrl)
         if (img) return img
     }
     return fetchSingleCorsImage(url)
+}
+
+function waitForFontsBriefly(): Promise<void> {
+    if (!document.fonts?.ready) return Promise.resolve()
+    return new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, FONT_WAIT_TIMEOUT_MS)
+        document.fonts.ready
+            .then(() => resolve())
+            .catch(() => resolve())
+            .finally(() => clearTimeout(timer))
+    })
 }
 
 function drawCardHeaderRow(
@@ -315,7 +352,7 @@ function drawCardHeaderRow(
     pillH: number
 ) {
     const pillLabel = `To: ${recipientName || 'someone'}`
-    ctx.font = `700 36px "CabinetGrotesk", system-ui, sans-serif`
+    ctx.font = `700 36px "BricolageGrotesque", system-ui, sans-serif`
     const maxPillW = innerW - 240
     const pillPadX = 32
     const displayPillText = truncateText(ctx, pillLabel, maxPillW - pillPadX * 2)
@@ -341,11 +378,38 @@ function drawCardHeaderRow(
     ctx.textAlign = 'left'
     ctx.fillText(displayPillText, x + pillPadX, y + pillH / 2 + 1)
 
-    ctx.font = `600 32px "CabinetGrotesk", system-ui, sans-serif`
+    ctx.font = `600 32px "BricolageGrotesque", system-ui, sans-serif`
     ctx.fillStyle = hexToRgba(theme.fgDark, 0.62)
     ctx.textAlign = 'right'
     ctx.fillText(dateStr, x + innerW, y + pillH / 2 + 1)
     ctx.restore()
+}
+
+// Fast 1-draw-call repeating halftone pattern (replaces ~2,800 individual arc/fill calls)
+const dotPatternTiles = new Map<string, HTMLCanvasElement>()
+
+function getDotPattern(ctx: CanvasRenderingContext2D, isNewsprint: boolean): CanvasPattern | null {
+    const key = isNewsprint ? 'news' : 'reg'
+    let tile = dotPatternTiles.get(key)
+    if (!tile) {
+        tile = document.createElement('canvas')
+        tile.width = 38
+        tile.height = 38
+        const tctx = tile.getContext('2d')
+        if (tctx) {
+            tctx.fillStyle = isNewsprint ? 'rgba(26, 26, 26, 0.10)' : 'rgba(255, 241, 228, 0.14)'
+            tctx.beginPath()
+            tctx.arc(9, 9, 2, 0, Math.PI * 2)
+            tctx.fill()
+
+            tctx.fillStyle = isNewsprint ? 'rgba(26, 26, 26, 0.06)' : 'rgba(255, 241, 228, 0.08)'
+            tctx.beginPath()
+            tctx.arc(28, 28, 1.3, 0, Math.PI * 2)
+            tctx.fill()
+        }
+        dotPatternTiles.set(key, tile)
+    }
+    return ctx.createPattern(tile, 'repeat')
 }
 
 function drawBackground(
@@ -365,25 +429,10 @@ function drawBackground(
         ctx.fillRect(0, 0, W, H)
     }
 
-    // Halftone dot grid matching .grid-bg
-    const dotStep = 38
-    const primaryDot = theme.isNewsprint ? 'rgba(26, 26, 26, 0.10)' : 'rgba(255, 241, 228, 0.14)'
-    const secondaryDot = theme.isNewsprint ? 'rgba(26, 26, 26, 0.06)' : 'rgba(255, 241, 228, 0.08)'
-    ctx.fillStyle = primaryDot
-    for (let y = 18; y < H; y += dotStep) {
-        for (let x = 18; x < W; x += dotStep) {
-            ctx.beginPath()
-            ctx.arc(x, y, 2, 0, Math.PI * 2)
-            ctx.fill()
-        }
-    }
-    ctx.fillStyle = secondaryDot
-    for (let y = 18 + dotStep / 2; y < H; y += dotStep) {
-        for (let x = 18 + dotStep / 2; x < W; x += dotStep) {
-            ctx.beginPath()
-            ctx.arc(x, y, 1.3, 0, Math.PI * 2)
-            ctx.fill()
-        }
+    const pattern = getDotPattern(ctx, theme.isNewsprint)
+    if (pattern) {
+        ctx.fillStyle = pattern
+        ctx.fillRect(0, 0, W, H)
     }
 
     // Subtle editorial outer frame on Newsprint
@@ -417,13 +466,35 @@ function drawCardSurface(
         ctx.lineWidth = 3
         ctx.strokeRect(x, y, w, h)
     } else {
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.18)'
-        ctx.shadowBlur = 52
-        ctx.shadowOffsetX = 0
-        ctx.shadowOffsetY = 22
+        // Layered translucent soft shadow — avoids expensive mobile software shadowBlur
+        const layers = [
+            { spread: 26, oy: 24, alpha: 0.025 },
+            { spread: 18, oy: 18, alpha: 0.032 },
+            { spread: 11, oy: 12, alpha: 0.04 },
+            { spread: 5, oy: 7, alpha: 0.045 },
+            { spread: 1, oy: 3, alpha: 0.05 },
+        ]
+        for (const l of layers) {
+            roundRectPath(
+                ctx,
+                x - l.spread,
+                y - l.spread * 0.4 + l.oy,
+                w + l.spread * 2,
+                h + l.spread * 1.4,
+                radius + l.spread
+            )
+            ctx.fillStyle = `rgba(0, 0, 0, ${l.alpha})`
+            ctx.fill()
+        }
         roundRectPath(ctx, x, y, w, h, radius)
         ctx.fillStyle = theme.cardBg
         ctx.fill()
+
+        if (theme.isDark) {
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)'
+            ctx.lineWidth = 2
+            ctx.stroke()
+        }
     }
     ctx.restore()
 }
@@ -484,27 +555,22 @@ export async function renderDedicationCardCanvas(
     const showMessage = options.showMessage !== false
     const { width: W, height: H } = DIMENSIONS[ratio]
 
-    canvas.width = W * EXPORT_SCALE
-    canvas.height = H * EXPORT_SCALE
+    canvas.width = W
+    canvas.height = H
 
-    const ctx = canvas.getContext('2d')
+    const ctx = canvas.getContext('2d', { alpha: false })
     if (!ctx) return
 
-    ctx.setTransform(EXPORT_SCALE, 0, 0, EXPORT_SCALE, 0, 0)
     ctx.imageSmoothingEnabled = true
     ctx.imageSmoothingQuality = 'high'
 
-    // Wait for self-hosted fonts so text metrics & rendering match the site
-    if (document.fonts?.ready) {
-        try {
-            await document.fonts.ready
-        } catch {
-            // ignore
-        }
-    }
+    // Load fonts and album art in parallel with timeouts so mobile never stalls
+    const [, albumImg] = await Promise.all([
+        waitForFontsBriefly(),
+        loadBestCorsImage(data.albumArt),
+    ])
 
     const theme = readActiveTheme()
-    const albumImg = await loadBestCorsImage(data.albumArt)
     const cleanMessage = showMessage ? (data.message?.trim() || '') : ''
 
     drawBackground(ctx, theme, W, H)
@@ -542,7 +608,7 @@ export async function renderDedicationCardCanvas(
 
         const msgFontSize = 39
         const msgLineHeight = Math.round(msgFontSize * 1.4)
-        ctx.font = `500 ${msgFontSize}px "CabinetGrotesk", system-ui, sans-serif`
+        ctx.font = `500 ${msgFontSize}px "BricolageGrotesque", system-ui, sans-serif`
 
         // Equal padding around top, left, and right of the album art
         const songBoxPad = 34
@@ -557,7 +623,6 @@ export async function renderDedicationCardCanvas(
         const artistBlockH = 38
         const waveBlockH = 36
 
-        // Pick the largest card width whose square art + text fits cleanly inside the safe zone
         const candidateWidths = [800, 760, 720, 680, 640]
         let cardW = candidateWidths[candidateWidths.length - 1]
         let innerW = cardW - cardPadX * 2
@@ -659,12 +724,12 @@ export async function renderDedicationCardCanvas(
         ctx.textAlign = 'center'
         ctx.textBaseline = 'top'
 
-        ctx.font = `700 44px "CabinetGrotesk", system-ui, sans-serif`
+        ctx.font = `700 44px "BricolageGrotesque", system-ui, sans-serif`
         ctx.fillStyle = theme.playerText
         ctx.fillText(truncateText(ctx, data.trackName || 'Untitled track', songTextMaxW), W / 2, cursorY)
         cursorY += titleBlockH
 
-        ctx.font = `500 31px "CabinetGrotesk", system-ui, sans-serif`
+        ctx.font = `500 31px "BricolageGrotesque", system-ui, sans-serif`
         ctx.fillStyle = hexToRgba(theme.playerText, 0.74)
         ctx.fillText(truncateText(ctx, data.artistName || 'Spotify track', songTextMaxW), W / 2, cursorY)
         cursorY += artistBlockH
@@ -694,7 +759,7 @@ export async function renderDedicationCardCanvas(
         // Optional message below song card
         if (msgLines.length > 0) {
             ctx.save()
-            ctx.font = `500 ${msgFontSize}px "CabinetGrotesk", system-ui, sans-serif`
+            ctx.font = `500 ${msgFontSize}px "BricolageGrotesque", system-ui, sans-serif`
             ctx.fillStyle = hexToRgba(theme.fgDark, 0.92)
             ctx.textAlign = 'center'
             ctx.textBaseline = 'top'
@@ -725,7 +790,7 @@ export async function renderDedicationCardCanvas(
 
         const msgFontSize = 38
         const msgLineHeight = Math.round(msgFontSize * 1.42)
-        ctx.font = `500 ${msgFontSize}px "CabinetGrotesk", system-ui, sans-serif`
+        ctx.font = `500 ${msgFontSize}px "BricolageGrotesque", system-ui, sans-serif`
         const msgLines = cleanMessage ? wrapText(ctx, cleanMessage, innerW, 5) : []
         const gapAfterPlayer = msgLines.length > 0 ? 36 : 0
         const msgHeight = msgLines.length * msgLineHeight
@@ -793,11 +858,11 @@ export async function renderDedicationCardCanvas(
         ctx.textAlign = 'left'
         ctx.textBaseline = 'alphabetic'
 
-        ctx.font = `700 36px "CabinetGrotesk", system-ui, sans-serif`
+        ctx.font = `700 36px "BricolageGrotesque", system-ui, sans-serif`
         ctx.fillStyle = theme.playerText
         ctx.fillText(truncateText(ctx, data.trackName || 'Untitled track', textMaxW), textX, centerY - 6)
 
-        ctx.font = `500 27px "CabinetGrotesk", system-ui, sans-serif`
+        ctx.font = `500 27px "BricolageGrotesque", system-ui, sans-serif`
         ctx.fillStyle = hexToRgba(theme.playerText, 0.72)
         ctx.fillText(truncateText(ctx, data.artistName || 'Spotify track', textMaxW), textX, centerY + 32)
 
@@ -823,7 +888,7 @@ export async function renderDedicationCardCanvas(
         // Optional Dedication Message
         if (msgLines.length > 0) {
             ctx.save()
-            ctx.font = `500 ${msgFontSize}px "CabinetGrotesk", system-ui, sans-serif`
+            ctx.font = `500 ${msgFontSize}px "BricolageGrotesque", system-ui, sans-serif`
             ctx.fillStyle = hexToRgba(theme.fgDark, 0.92)
             ctx.textAlign = 'left'
             ctx.textBaseline = 'top'
@@ -845,12 +910,6 @@ export async function renderDedicationCardCanvas(
     ctx.restore()
 }
 
-export interface CardAsset {
-    file: File
-    blob: Blob
-    filename: string
-}
-
 function buildCardFilename(data: ExportCardData, ratio: AspectRatio): string {
     const slug = (data.recipientName || 'someone')
         .toLowerCase()
@@ -859,52 +918,94 @@ function buildCardFilename(data: ExportCardData, ratio: AspectRatio): string {
         .slice(0, 24) || 'dedication'
 
     const ratioSlug = ratio === '1:1' ? 'square' : 'story'
-    return `songsleftfor-me-${slug}-${ratioSlug}.png`
+    return `songsleftfor-me-${slug}-${ratioSlug}.jpg`
 }
 
-export async function canvasToCardAsset(
-    canvas: HTMLCanvasElement,
-    data: ExportCardData,
-    ratio: AspectRatio
-): Promise<CardAsset> {
-    const blob = await new Promise<Blob | null>((resolve) =>
-        canvas.toBlob((b) => resolve(b), 'image/png')
-    )
-    if (!blob) throw new Error('Could not generate image')
-
-    const filename = buildCardFilename(data, ratio)
-    const file = new File([blob], filename, { type: 'image/png' })
-    return { file, blob, filename }
+function dataUrlToBlob(dataUrl: string): Blob {
+    const [meta, base64] = dataUrl.split(',')
+    const mimeMatch = meta.match(/:(.*?);/)
+    const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg'
+    const binary = atob(base64)
+    const bytes = new Uint8Array(binary.length)
+    for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i)
+    }
+    return new Blob([bytes], { type: mime })
 }
 
-export async function generateDedicationCardFile(
+function canvasToBlobFast(canvas: HTMLCanvasElement): Promise<Blob> {
+    return new Promise<Blob>((resolve, reject) => {
+        try {
+            canvas.toBlob(
+                (blob) => {
+                    if (blob) {
+                        resolve(blob)
+                        return
+                    }
+                    // Rare fallback for older Safari/WebKit returning null
+                    try {
+                        resolve(dataUrlToBlob(canvas.toDataURL('image/jpeg', JPEG_QUALITY)))
+                    } catch (err) {
+                        reject(err)
+                    }
+                },
+                'image/jpeg',
+                JPEG_QUALITY
+            )
+        } catch (err) {
+            reject(err)
+        }
+    })
+}
+
+export async function buildDedicationCardAsset(
     data: ExportCardData,
     ratio: AspectRatio,
     options: ExportOptions = {}
 ): Promise<CardAsset> {
     const canvas = document.createElement('canvas')
     await renderDedicationCardCanvas(canvas, data, ratio, options)
-    return canvasToCardAsset(canvas, data, ratio)
+    const blob = await canvasToBlobFast(canvas)
+    const filename = buildCardFilename(data, ratio)
+    const file = new File([blob], filename, { type: 'image/jpeg' })
+    const objectUrl = URL.createObjectURL(blob)
+    return { file, blob, objectUrl, filename }
 }
 
-export function triggerBlobDownload(blob: Blob, filename: string): void {
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = filename
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
+export function triggerAssetDownload(asset: CardAsset): boolean {
+    try {
+        const link = document.createElement('a')
+        link.href = asset.objectUrl
+        link.download = asset.filename
+        link.rel = 'noopener'
+        link.style.display = 'none'
+        document.body.appendChild(link)
+        link.click()
+        setTimeout(() => link.remove(), 100)
+        return true
+    } catch {
+        return false
+    }
 }
 
-export async function downloadDedicationCardImage(
-    data: ExportCardData,
-    ratio: AspectRatio,
-    options: ExportOptions = {}
-): Promise<void> {
-    const { blob, filename } = await generateDedicationCardFile(data, ratio, options)
-    triggerBlobDownload(blob, filename)
+// Keep a short safety window before revoking object URLs so iOS Safari finishes downloads
+export function revokeAssetUrlLater(url: string, delayMs = 60000): void {
+    setTimeout(() => {
+        try {
+            URL.revokeObjectURL(url)
+        } catch {
+            // ignore
+        }
+    }, delayMs)
+}
+
+export function canNativeShareFile(file: File): boolean {
+    return (
+        typeof navigator !== 'undefined' &&
+        typeof navigator.share === 'function' &&
+        typeof navigator.canShare === 'function' &&
+        navigator.canShare({ files: [file] })
+    )
 }
 
 // Must be called directly inside a click handler with a pre-built CardAsset
@@ -912,16 +1013,9 @@ export async function downloadDedicationCardImage(
 export async function shareCardAsset(
     asset: CardAsset,
     data: ExportCardData
-): Promise<'shared' | 'cancelled' | 'downloaded' | 'failed'> {
-    const canShareFiles =
-        typeof navigator !== 'undefined' &&
-        typeof navigator.share === 'function' &&
-        typeof navigator.canShare === 'function' &&
-        navigator.canShare({ files: [asset.file] })
-
-    if (!canShareFiles) {
-        triggerBlobDownload(asset.blob, asset.filename)
-        return 'downloaded'
+): Promise<'shared' | 'cancelled' | 'unsupported' | 'failed'> {
+    if (!canNativeShareFile(asset.file)) {
+        return 'unsupported'
     }
 
     try {

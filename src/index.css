@@ -10,9 +10,9 @@
 }
 
 @font-face {
-  font-family: 'CabinetGrotesk';
-  src: url('/font/CabinetGrotesk.ttf') format('truetype');
-  font-weight: 100 900;
+  font-family: 'BricolageGrotesque';
+  src: url('/font/BricolageGrotesque.ttf') format('truetype');
+  font-weight: 200 800;
   font-display: swap;
 }
 
@@ -34,7 +34,7 @@
   --color-card-shadow-hover: rgba(0, 0, 0, 0.2);
   --color-player-bg: #B71036;
 
-  --font-sans: 'CabinetGrotesk', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'BricolageGrotesque', ui-sans-serif, system-ui, sans-serif;
   --font-brand: 'SourceSerif4', serif;
 
   --shadow-card: 0 4px 20px var(--color-card-shadow);
@@ -495,6 +495,7 @@ input:focus-visible {
 
 .theme-newsprint .dedication-modal-ratio,
 .theme-newsprint .dedication-modal-toggle,
+.theme-newsprint .dedication-modal-theme-btn,
 .theme-newsprint .dedication-modal-save,
 .theme-newsprint .dedication-modal-share,
 .theme-newsprint .dedication-modal-close {
@@ -502,9 +503,21 @@ input:focus-visible {
   border: 1px solid #1A1A1A !important;
 }
 
-.theme-newsprint .dedication-modal-toggle {
+.theme-newsprint .dedication-modal-toggle,
+.theme-newsprint .dedication-modal-theme-btn {
   background-color: #EDE8DC !important;
   color: #1A1A1A !important;
+}
+
+.theme-newsprint .dedication-modal-theme-menu {
+  border-radius: 0 !important;
+  border: 1px solid #1A1A1A !important;
+  box-shadow: 4px 4px 0px #1A1A1A !important;
+}
+
+.theme-newsprint .dedication-modal-theme-menu button {
+  border-radius: 0 !important;
+  border: 1px solid #1A1A1A !important;
 }
 
 .theme-newsprint .dedication-modal-save {
@@ -524,6 +537,82 @@ input:focus-visible {
   background-color: #FFFDF8 !important;
   color: #1A1A1A !important;
   box-shadow: 3px 3px 0px #1A1A1A !important;
+}
+
+/* ─── Dark Themes ─── */
+.theme-dark .grid-bg {
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1px),
+    radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: 24px 24px, 12px 12px;
+  background-position: 0 0, 6px 6px;
+}
+
+.theme-dark .bg-card-bg.shadow-card {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.theme-dark .dedication-modal-bar {
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.theme-dark .dedication-modal-toggle,
+.theme-dark .dedication-modal-theme-btn {
+  background-color: rgba(255, 255, 255, 0.10);
+  color: var(--color-fg);
+}
+
+.theme-dark .dedication-modal-toggle:hover,
+.theme-dark .dedication-modal-theme-btn:hover {
+  background-color: rgba(255, 255, 255, 0.16);
+}
+
+.theme-dark .dedication-modal-ratio:not(.bg-accent):hover {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.theme-dark .dedication-modal-save,
+.theme-dark .dedication-modal-close {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.theme-dark .dedication-modal-theme-menu {
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+/* ─── Twinkling Background Sparkles ─── */
+.twinkle-star {
+  color: var(--color-fg);
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.5);
+  animation-name: twinkleFade;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: 1;
+  animation-fill-mode: both;
+  will-change: opacity, transform;
+}
+
+.theme-newsprint .twinkle-star {
+  color: rgba(26, 26, 26, 0.45);
+}
+
+@keyframes twinkleFade {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.45) rotate(0deg);
+  }
+  45% {
+    opacity: var(--twinkle-opacity, 0.32);
+    transform: translate(-50%, -50%) scale(1) rotate(12deg);
+  }
+  55% {
+    opacity: var(--twinkle-opacity, 0.32);
+    transform: translate(-50%, -50%) scale(1) rotate(15deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.45) rotate(24deg);
+  }
 }
 
 /* ─── Secret Theme Swatch ─── */

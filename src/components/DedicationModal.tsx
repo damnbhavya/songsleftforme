@@ -1,16 +1,25 @@
 import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { X, Download, Check, Loader2, Eye, EyeOff, Share2 } from 'lucide-react'
+import { X, Download, Check, Loader2, Eye, EyeOff, Share2, PaintBucket } from 'lucide-react'
 import {
-    renderDedicationCardCanvas,
-    canvasToCardAsset,
-    triggerBlobDownload,
+    buildDedicationCardAsset,
+    triggerAssetDownload,
+    revokeAssetUrlLater,
     shareCardAsset,
-    generateDedicationCardFile,
+    canNativeShareFile,
+    isInAppBrowser,
     type AspectRatio,
     type CardAsset,
     type ExportCardData,
 } from '../lib/exportCardImage'
+import {
+    THEMES,
+    NEWSPRINT,
+    applyTheme,
+    getActiveThemeName,
+    areEasterThemesUnlocked,
+    type ThemeDef,
+} from '../lib/themes'
 
 interface DedicationModalProps {
     data: ExportCardData
@@ -25,14 +34,49 @@ const RATIOS: { id: AspectRatio; label: string; boxClass: string }[] = [
 export default function DedicationModal({ data, onClose }: DedicationModalProps) {
     const [ratio, setRatio] = useState<AspectRatio>('1:1')
     const [showMessage, setShowMessage] = useState(true)
-    const [isRendering, setIsRendering] = useState(true)
-    const [isPreparingAsset, setIsPreparingAsset] = useState(false)
+    const [themeName, setThemeName] = useState<string>(() => getActiveThemeName())
+    const [showThemePicker, setShowThemePicker] = useState(false)
+    const [easterUnlocked, setEasterUnlocked] = useState<boolean>(() => areEasterThemesUnlocked())
+    const [justUnlocked, setJustUnlocked] = useState(false)
+    const [assetState, setAssetState] = useState<{ key: string; asset: CardAsset } | null>(null)
+    const [failedKey, setFailedKey] = useState<string | null>(null)
     const [saved, setSaved] = useState(false)
+    const [showLongPressHint, setShowLongPressHint] = useState(() => isInAppBrowser())
     const [isSharing, setIsSharing] = useState(false)
     const [shareStatus, setShareStatus] = useState<'idle' | 'shared' | 'downloaded' | 'failed'>('idle')
-    const canvasRef = useRef<HTMLCanvasElement>(null)
     const assetRef = useRef<CardAsset | null>(null)
+    const themePickerRef = useRef<HTMLDivElement>(null)
     const hasMessage = Boolean(data.message?.trim())
+    const { recipientName, message, dateStr, trackName, artistName, albumArt } = data
+    const requestKey = `${themeName}|${ratio}|${showMessage}|${recipientName}|${message ?? ''}|${dateStr}|${trackName}|${artistName}|${albumArt ?? ''}`
+    const asset = assetState?.asset ?? null
+    const isBuilding = assetState?.key !== requestKey && failedKey !== requestKey
+    const buildFailed = failedKey === requestKey && !asset
+
+    // Close theme swatch popover on outside click
+    useEffect(() => {
+        if (!showThemePicker) return
+        const handler = (e: MouseEvent) => {
+            if (themePickerRef.current && !themePickerRef.current.contains(e.target as Node)) {
+                setShowThemePicker(false)
+            }
+        }
+        document.addEventListener('mousedown', handler)
+        return () => document.removeEventListener('mousedown', handler)
+    }, [showThemePicker])
+
+    const handleThemeSelect = (theme: ThemeDef) => {
+        const { justUnlockedEaster, visited } = applyTheme(theme)
+        setThemeName(theme.name)
+        setEasterUnlocked(areEasterThemesUnlocked(visited))
+        if (justUnlockedEaster) {
+            setJustUnlocked(true)
+            setShowThemePicker(true)
+            setTimeout(() => setJustUnlocked(false), 2000)
+        } else {
+            setShowThemePicker(false)
+        }
+    }
 
     // Lock background scroll & allow Escape to close
     useEffect(() => {
@@ -50,79 +94,109 @@ export default function DedicationModal({ data, onClose }: DedicationModalProps)
         }
     }, [onClose])
 
-    // Render WYSIWYG canvas preview AND pre-encode the PNG File/Blob so
-    // Save is instant and Share keeps the mobile user gesture alive.
+    // Render to offscreen canvas & encode fast JPEG once whenever options change.
+    // The preview renders a real <img> so long-press "Save to Photos" works everywhere,
+    // Save downloads instantly, and Share keeps the mobile user gesture alive.
     useEffect(() => {
-        const canvas = canvasRef.current
-        if (!canvas) return
-
         let cancelled = false
-        assetRef.current = null
-        setIsRendering(true)
-        setIsPreparingAsset(true)
 
-        renderDedicationCardCanvas(canvas, data, ratio, { showMessage })
-            .then(async () => {
-                if (cancelled) return
-                setIsRendering(false)
-                try {
-                    const asset = await canvasToCardAsset(canvas, data, ratio)
-                    if (!cancelled) assetRef.current = asset
-                } catch (err) {
-                    console.error('Asset encoding failed:', err)
-                } finally {
-                    if (!cancelled) setIsPreparingAsset(false)
+        const payload: ExportCardData = {
+            recipientName,
+            message,
+            dateStr,
+            trackName,
+            artistName,
+            albumArt,
+        }
+
+        buildDedicationCardAsset(payload, ratio, { showMessage })
+            .then((nextAsset) => {
+                if (cancelled) {
+                    revokeAssetUrlLater(nextAsset.objectUrl, 1000)
+                    return
+                }
+                const prev = assetRef.current
+                assetRef.current = nextAsset
+                setAssetState({ key: requestKey, asset: nextAsset })
+                setFailedKey(null)
+                if (prev && prev.objectUrl !== nextAsset.objectUrl) {
+                    revokeAssetUrlLater(prev.objectUrl, 60000)
                 }
             })
             .catch((err) => {
-                console.error('Preview render failed:', err)
+                console.error('Card image build failed:', err)
                 if (!cancelled) {
-                    setIsRendering(false)
-                    setIsPreparingAsset(false)
+                    setFailedKey(requestKey)
                 }
             })
 
         return () => {
             cancelled = true
         }
-    }, [data, ratio, showMessage])
+    }, [requestKey, recipientName, message, dateStr, trackName, artistName, albumArt, ratio, showMessage])
 
-    const handleSave = async () => {
-        try {
-            let asset = assetRef.current
-            if (!asset) {
-                asset = canvasRef.current
-                    ? await canvasToCardAsset(canvasRef.current, data, ratio)
-                    : await generateDedicationCardFile(data, ratio, { showMessage })
-                assetRef.current = asset
+    // Clean up last object URL well after modal closes so iOS Safari can finish any pending download
+    useEffect(() => {
+        return () => {
+            if (assetRef.current) {
+                revokeAssetUrlLater(assetRef.current.objectUrl, 60000)
             }
-            triggerBlobDownload(asset.blob, asset.filename)
+        }
+    }, [])
+
+    const handleSave = () => {
+        const readyAsset = assetRef.current
+        if (!readyAsset || isSharing) return
+
+        // In-app browsers (Instagram, Snapchat, etc.) often block <a download> silently.
+        // Fall back to the native share sheet if available, or show the long-press hint.
+        if (isInAppBrowser() && canNativeShareFile(readyAsset.file)) {
+            handleShare()
+            return
+        }
+
+        const ok = triggerAssetDownload(readyAsset)
+        if (ok) {
             setSaved(true)
             setTimeout(() => setSaved(false), 1800)
-        } catch (err) {
-            console.error('Failed to save image:', err)
+            // On mobile Safari / WebViews, gently remind users about long-press just in case
+            if (/iPhone|iPad|iPod/i.test(navigator.userAgent || '')) {
+                setShowLongPressHint(true)
+            }
+        } else {
+            setShowLongPressHint(true)
         }
     }
 
     const handleShare = () => {
-        if (isSharing || !assetRef.current) return
         const readyAsset = assetRef.current
+        if (isSharing || !readyAsset) return
 
-        // Invoke shareCardAsset synchronously inside the click handler (no await before it!)
-        // so Android Chrome / iOS Safari open the native share sheet instead of losing user activation.
+        // Called synchronously inside the click handler (zero await before navigator.share!)
+        // so Android Chrome / iOS Safari always open the native share sheet.
         setIsSharing(true)
         setShareStatus('idle')
 
         shareCardAsset(readyAsset, data)
             .then((result) => {
-                if (result !== 'cancelled') {
-                    setShareStatus(result)
+                if (result === 'unsupported') {
+                    const ok = triggerAssetDownload(readyAsset)
+                    setShareStatus(ok ? 'downloaded' : 'failed')
+                    if (!ok) setShowLongPressHint(true)
+                    setTimeout(() => setShareStatus('idle'), 2400)
+                } else if (result === 'failed') {
+                    setShareStatus('failed')
+                    setShowLongPressHint(true)
+                    setTimeout(() => setShareStatus('idle'), 2400)
+                } else if (result === 'shared') {
+                    setShareStatus('shared')
                     setTimeout(() => setShareStatus('idle'), 2400)
                 }
             })
             .catch((err) => {
                 console.error('Failed to share image:', err)
                 setShareStatus('failed')
+                setShowLongPressHint(true)
                 setTimeout(() => setShareStatus('idle'), 2400)
             })
             .finally(() => {
@@ -130,12 +204,10 @@ export default function DedicationModal({ data, onClose }: DedicationModalProps)
             })
     }
 
-    const isBusy = isRendering || isPreparingAsset
-
     const previewAspectClass =
         ratio === '1:1'
-            ? 'aspect-square max-h-[58vh] sm:max-h-[62vh]'
-            : 'aspect-[9/16] max-h-[62vh] sm:max-h-[66vh]'
+            ? 'aspect-square max-h-[56vh] sm:max-h-[62vh]'
+            : 'aspect-[9/16] max-h-[60vh] sm:max-h-[66vh]'
 
     return createPortal(
         <div
@@ -163,23 +235,39 @@ export default function DedicationModal({ data, onClose }: DedicationModalProps)
                 onClick={(e) => e.stopPropagation()}
                 className="flex flex-col items-center gap-3.5 max-w-full animate-[modalPop_0.24s_ease-out]"
             >
-                {/* Live WYSIWYG image preview */}
+                {/* Real <img> preview so mobile long-press "Save to Photos" works in every browser */}
                 <div
-                    className={`dedication-modal-preview relative rounded-3xl overflow-hidden shadow-2xl transition-all duration-200 max-w-[90vw] ${previewAspectClass}`}
+                    className={`dedication-modal-preview relative rounded-3xl overflow-hidden shadow-2xl transition-all duration-200 max-w-[90vw] bg-black/15 ${previewAspectClass}`}
                 >
-                    <canvas
-                        ref={canvasRef}
-                        className="block w-full h-full object-contain"
-                    />
-                    {isRendering && (
-                        <div className="absolute inset-0 bg-black/15 backdrop-blur-[2px] flex items-center justify-center">
+                    {asset ? (
+                        <img
+                            src={asset.objectUrl}
+                            alt={`Dedication card for ${data.recipientName}`}
+                            className="block w-full h-full object-contain"
+                            style={{
+                                WebkitTouchCallout: 'default',
+                                WebkitUserSelect: 'auto',
+                                userSelect: 'auto',
+                            }}
+                        />
+                    ) : (
+                        <div className="w-full h-full min-w-[240px] min-h-[240px] flex items-center justify-center">
+                            {buildFailed ? (
+                                <p className="text-sm text-white/85 font-medium px-6 text-center">
+                                    couldn&apos;t generate image. please try again.
+                                </p>
+                            ) : null}
+                        </div>
+                    )}
+                    {isBuilding && (
+                        <div className="absolute inset-0 bg-black/20 backdrop-blur-[2px] flex items-center justify-center">
                             <Loader2 className="w-7 h-7 text-white animate-spin" />
                         </div>
                     )}
                 </div>
 
-                {/* Row 1: Format + Message options */}
-                <div className="dedication-modal-bar flex flex-wrap items-center justify-center gap-1.5 bg-card-bg/95 backdrop-blur-md p-1.5 rounded-full shadow-xl border border-black/5">
+                {/* Row 1: Format + Message + Theme options */}
+                <div className="dedication-modal-bar relative flex flex-wrap items-center justify-center gap-1.5 bg-card-bg/95 backdrop-blur-md p-1.5 rounded-full shadow-xl border border-black/5">
                     {RATIOS.map((r) => {
                         const active = ratio === r.id
                         return (
@@ -227,6 +315,57 @@ export default function DedicationModal({ data, onClose }: DedicationModalProps)
                             )}
                         </button>
                     )}
+
+                    {/* Theme picker */}
+                    <div ref={themePickerRef} className="relative">
+                        <button
+                            type="button"
+                            onClick={() => setShowThemePicker((prev) => !prev)}
+                            title="Change theme"
+                            aria-label="Change theme"
+                            aria-expanded={showThemePicker}
+                            className="dedication-modal-theme-btn flex items-center justify-center w-10 h-10 rounded-full bg-black/[0.07] text-fg-dark/85 hover:bg-black/[0.12] hover:text-fg-dark transition-all duration-150 cursor-pointer"
+                        >
+                            <PaintBucket className="w-4 h-4" strokeWidth={2.25} />
+                        </button>
+
+                        {showThemePicker && (
+                            <div className="dedication-modal-theme-menu absolute bottom-12 right-0 z-[10002] grid grid-cols-6 gap-2 bg-player-bg/95 backdrop-blur-md p-3.5 rounded-2xl shadow-2xl border border-fg/15 min-w-[258px] animate-[modalPop_0.16s_ease-out]">
+                                {THEMES.map((t) => {
+                                    const active = themeName === t.name
+                                    return (
+                                        <button
+                                            key={t.name}
+                                            type="button"
+                                            onClick={() => handleThemeSelect(t)}
+                                            title={t.isDark ? `${t.name} (dark)` : t.name}
+                                            aria-label={`Switch to ${t.name} theme`}
+                                            className={`w-8 h-8 rounded-full cursor-pointer hover:scale-115 transition-transform duration-150 ${
+                                                active
+                                                    ? 'ring-2 ring-white scale-110 shadow-md'
+                                                    : t.isDark
+                                                        ? 'ring-2 ring-white/35'
+                                                        : 'ring-2 ring-card-bg/40'
+                                            }`}
+                                            style={{ backgroundColor: t.isDark ? (t.accent || t.bg) : t.bg }}
+                                        />
+                                    )
+                                })}
+
+                                {easterUnlocked && (
+                                    <button
+                                        type="button"
+                                        onClick={() => handleThemeSelect(NEWSPRINT)}
+                                        title="📰 Newsprint"
+                                        aria-label="Switch to Newsprint theme"
+                                        className={`w-8 h-8 rounded-full cursor-pointer hover:scale-115 transition-all duration-300 secret-theme-swatch ${
+                                            themeName === NEWSPRINT.name ? 'ring-2 ring-white scale-110' : ''
+                                        } ${justUnlocked ? 'secret-theme-reveal' : ''}`}
+                                    />
+                                )}
+                            </div>
+                        )}
+                    </div>
                 </div>
 
                 {/* Row 2: Save + Direct share actions (separate from options) */}
@@ -234,7 +373,7 @@ export default function DedicationModal({ data, onClose }: DedicationModalProps)
                     <button
                         type="button"
                         onClick={handleSave}
-                        disabled={isRendering || isSharing}
+                        disabled={!asset || isBuilding || isSharing}
                         className="dedication-modal-save flex items-center gap-2 h-11 px-6 rounded-full bg-card-bg text-fg-dark text-sm font-bold hover:bg-card-bg-hover active:scale-95 transition-all duration-150 shadow-xl cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                     >
                         {saved ? (
@@ -253,15 +392,10 @@ export default function DedicationModal({ data, onClose }: DedicationModalProps)
                     <button
                         type="button"
                         onClick={handleShare}
-                        disabled={isBusy || isSharing}
+                        disabled={!asset || isBuilding || isSharing}
                         className="dedication-modal-share flex items-center gap-2 h-11 px-6 rounded-full bg-accent text-fg text-sm font-bold hover:bg-accent-hover active:scale-95 transition-all duration-150 shadow-xl cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                     >
-                        {isPreparingAsset && !isRendering ? (
-                            <>
-                                <Loader2 className="w-4 h-4 animate-spin" />
-                                ready…
-                            </>
-                        ) : isSharing ? (
+                        {isSharing ? (
                             <>
                                 <Loader2 className="w-4 h-4 animate-spin" />
                                 sharing…
@@ -279,7 +413,7 @@ export default function DedicationModal({ data, onClose }: DedicationModalProps)
                         ) : shareStatus === 'failed' ? (
                             <>
                                 <X className="w-4 h-4" strokeWidth={2.75} />
-                                couldn&apos;t share
+                                try long-press
                             </>
                         ) : (
                             <>
@@ -289,6 +423,12 @@ export default function DedicationModal({ data, onClose }: DedicationModalProps)
                         )}
                     </button>
                 </div>
+
+                {showLongPressHint && (
+                    <p className="text-xs text-white/75 font-medium text-center">
+                        tip: you can also press &amp; hold the image to save it
+                    </p>
+                )}
             </div>
         </div>,
         document.body

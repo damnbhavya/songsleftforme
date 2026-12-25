@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react'
+import { useState, useMemo } from 'react'
 import SongPlayer from './SongPlayer'
 import DedicationModal from './DedicationModal'
 import type { Submission } from '../lib/supabase'
@@ -21,7 +21,7 @@ export default function DedicationCard({ submission, prefetchedMeta }: Dedicatio
     const recipientName = submission.recipient_name || 'Someone'
     const formattedDate = formatDate(submission.created_at)
 
-    const buildExportData = useCallback((): ExportCardData => {
+    const exportData = useMemo<ExportCardData>(() => {
         const trackId = extractSpotifyTrackId(submission.spotify_url)
         const cached = trackId ? getCachedSpotifyMeta(trackId) : null
         const parsed = parseSongTitle(submission.song_title)
@@ -89,7 +89,7 @@ export default function DedicationCard({ submission, prefetchedMeta }: Dedicatio
                     </div>
 
                     {submission.message && (
-                        <p className="text-lg leading-relaxed text-fg-dark/90 font-medium selectable break-all">
+                        <p className="text-lg leading-relaxed text-fg-dark/90 font-medium selectable break-words">
                             {submission.message}
                         </p>
                     )}
@@ -98,7 +98,7 @@ export default function DedicationCard({ submission, prefetchedMeta }: Dedicatio
 
             {isModalOpen && (
                 <DedicationModal
-                    data={buildExportData()}
+                    data={exportData}
                     onClose={() => setIsModalOpen(false)}
                 />
             )}

@@ -8,6 +8,7 @@ import SpotifySongSearch from '../components/SpotifySongSearch'
 import SongPlayer from '../components/SongPlayer'
 import ColorPickerFAB from '../components/ColorPickerFAB'
 import HoverBoldText from '../components/HoverBoldText'
+import { SparkleHover } from '../components/TwinklingSparkles'
 import { ArrowLeft, AudioLines } from 'lucide-react'
 
 const MAX_MESSAGE_LENGTH = 80
@@ -175,9 +176,11 @@ export default function Create() {
             </Link>
 
             <div className="text-center pt-20 pb-6 px-4 animate-fade-up">
-                <h1 className="text-5xl sm:text-6xl md:text-7xl font-brand italic text-fg whitespace-nowrap">
-                    <HoverBoldText text="dedicate a song" baseWeight={400} hoverWeight={800} radius={3} />
-                </h1>
+                <SparkleHover>
+                    <h1 className="text-5xl sm:text-6xl md:text-7xl font-brand italic text-fg whitespace-nowrap">
+                        <HoverBoldText text="dedicate a song" baseWeight={400} hoverWeight={800} radius={3} />
+                    </h1>
+                </SparkleHover>
             </div>
 
             <form onSubmit={handleSubmit} className="max-w-lg mx-auto px-6 pb-20">
