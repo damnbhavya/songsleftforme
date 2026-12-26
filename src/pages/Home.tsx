@@ -1,36 +1,21 @@
+import { PAGE_X, CTA } from '../lib/ui.ts'
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { supabase, type Submission } from '../lib/supabase'
 import { extractSpotifyTrackId, getTracksByIds, type SpotifyTrack } from '../lib/spotify'
 import DedicationCard from '../components/DedicationCard'
-import HoverBoldText from '../components/HoverBoldText'
-import ColorPickerFAB from '../components/ColorPickerFAB'
-import { SparkleHover } from '../components/TwinklingSparkles'
-import { Search, Filter, AudioLines } from 'lucide-react'
+import FitTitle from '../components/FitTitle'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { Search01Icon, ArrowRight02Icon, Loading03Icon } from '@hugeicons/core-free-icons'
 
 export default function Home() {
     const location = useLocation()
     const [submissions, setSubmissions] = useState<Submission[]>([])
     const [trackMetaMap, setTrackMetaMap] = useState<Map<string, SpotifyTrack>>(() => new Map())
     const [searchQuery, setSearchQuery] = useState('')
-    const [searchFilter, setSearchFilter] = useState<'all' | 'name' | 'song'>('all')
-    const [showFilterMenu, setShowFilterMenu] = useState(false)
     const [isLoading, setIsLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
     const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null)
-    const filterRef = useRef<HTMLDivElement>(null)
-
-    // close filter dropdown on outside click
-    useEffect(() => {
-        if (!showFilterMenu) return
-        const handler = (e: MouseEvent) => {
-            if (filterRef.current && !filterRef.current.contains(e.target as Node)) {
-                setShowFilterMenu(false)
-            }
-        }
-        document.addEventListener('mousedown', handler)
-        return () => document.removeEventListener('mousedown', handler)
-    }, [showFilterMenu])
 
     // show toast when redirected back from email moderation link
     useEffect(() => {
@@ -100,18 +85,15 @@ export default function Home() {
 
 
     const filteredSubmissions = useMemo(() => {
-        if (!searchQuery.trim()) return submissions
-
         const query = searchQuery.trim().toLowerCase()
-        return submissions.filter((s) => {
-            const nameMatch = s.recipient_name?.toLowerCase().includes(query)
-            const songMatch = s.song_title?.toLowerCase().includes(query)
-            const messageMatch = s.message?.toLowerCase().includes(query)
-            if (searchFilter === 'name') return nameMatch
-            if (searchFilter === 'song') return songMatch
-            return nameMatch || songMatch || messageMatch
-        })
-    }, [submissions, searchQuery, searchFilter])
+        if (!query) return submissions
+
+        return submissions.filter((s) =>
+            [s.recipient_name, s.song_title, s.message].some((field) =>
+                field?.toLowerCase().includes(query)
+            )
+        )
+    }, [submissions, searchQuery])
 
     return (
         <div className="min-h-screen grid-bg">
@@ -125,93 +107,40 @@ export default function Home() {
                 </div>
             )}
 
-            <Link
-                to="/about"
-                className="fixed top-5 right-5 z-50 w-11 h-11 sm:w-14 sm:h-14 rounded-full bg-accent/80 text-fg flex items-center justify-center hover:bg-accent transition-all duration-200 cursor-pointer shadow-lg backdrop-blur-sm animate-fade-in"
-            >
-                <AudioLines className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
-            </Link>
-
             {/* hero */}
-            <section className="relative z-10 text-center pt-20 pb-8 sm:pb-12 px-4">
-                <div>
-                    <SparkleHover>
-                        <h1 className="text-5xl sm:text-7xl md:text-9xl text-fg tracking-tight font-brand italic whitespace-nowrap animate-fade-up">
-                            <HoverBoldText text="songs left for me" baseWeight={400} hoverWeight={800} radius={3} />
-                        </h1>
-                    </SparkleHover>
-                </div>
+            <header className={`${PAGE_X} relative z-10 pt-40 lg:pt-28 pb-10 animate-fade-up`}>
+                <FitTitle text="songs left for me" />
 
-                <div className="mt-10">
-                    <SparkleHover compact>
-                        <p className="text-md sm:text-2xl text-fg/90 max-w-xl mx-auto animate-fade-up delay-1">
-                            <HoverBoldText text="for songs you never had the courage to send." baseWeight={400} hoverWeight={1000} radius={3} />
-                        </p>
-                    </SparkleHover>
-                </div>
-
-                <div className="mt-12 max-w-xl mx-auto flex flex-col sm:flex-row items-center gap-3 animate-fade-up delay-2">
-                    <div className="w-full sm:flex-1 relative flex items-center gap-2">
-                        <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none">
-                            <Search className="w-5 h-5 text-fg-dark/30" strokeWidth={2.5} />
-                        </div>
+                <div className="mt-10 flex flex-col xl:flex-row xl:items-center gap-3">
+                    <label className="relative xl:flex-1">
+                        <HugeiconsIcon icon={Search01Icon} className="absolute left-5 top-1/2 -translate-y-1/2 w-5 h-5 text-fg-dark/40" strokeWidth={2.5} />
                         <input
                             type="text"
-                            placeholder={searchFilter === 'name' ? 'search by name' : searchFilter === 'song' ? 'search by song' : 'search for a name or song'}
+                            aria-label="Search dedications"
+                            placeholder="search for a name or song"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            className="w-full h-11 pl-12 pr-4 rounded-full bg-card-bg text-fg-dark placeholder:text-fg-dark/40 outline-none ring-0 border-2 border-transparent focus:border-accent transition-all duration-200 text-base font-medium"
+                            className="w-full h-14 pl-13 pr-5 rounded-full bg-card-bg text-fg-dark placeholder:text-fg-dark/40 outline-none border-2 border-transparent focus:border-accent text-lg font-medium"
                         />
-                        <div ref={filterRef} className="relative flex-shrink-0">
-                            <button
-                                onClick={() => setShowFilterMenu(!showFilterMenu)}
-                                className={`flex items-center gap-1.5 h-11 px-3.5 rounded-full transition-colors cursor-pointer text-base font-semibold ${searchFilter !== 'all'
-                                    ? 'bg-accent text-fg'
-                                    : 'bg-card-bg text-fg-dark/80 hover:text-fg-dark/100'
-                                    }`}
-                            >
-                                <Filter className="w-4 h-4" strokeWidth={2.5} />
-                                filter
-                            </button>
-                            {showFilterMenu && (
-                                <div className="absolute top-12 right-0 bg-player-bg rounded-2xl shadow-lg border border-fg/10 p-2 min-w-[150px] z-50 flex flex-col gap-1">
-                                    {([['all', 'all'], ['name', 'by name'], ['song', 'by song']] as const).map(([key, label]) => (
-                                        <button
-                                            key={key}
-                                            onClick={() => { setSearchFilter(key); setShowFilterMenu(false) }}
-                                            className={`w-full text-left px-4 py-2.5 text-sm font-medium rounded-xl transition-colors cursor-pointer ${searchFilter === key ? 'text-fg bg-fg/15' : 'text-fg/60 hover:text-fg hover:bg-fg/8'
-                                                }`}
-                                        >
-                                            {label}
-                                        </button>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-                    </div>
-                    <Link
-                        to="/create"
-                        className="flex-shrink-0 w-full sm:w-auto text-center flex items-center justify-center h-11 px-8 bg-accent text-fg rounded-full text-base font-bold hover:bg-accent-hover transition-all duration-200 shadow-sm hover:shadow-md"
-                    >
-                        create
+                    </label>
+                    <Link to="/create" className={`${CTA} h-14 !text-2xl`}>
+                        dedicate a song
+                        <HugeiconsIcon icon={ArrowRight02Icon} aria-hidden="true" className="w-6 h-6 transition-transform group-hover:translate-x-1" />
                     </Link>
                 </div>
-            </section>
+            </header>
 
             {/* feed */}
-            <section className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-10 pb-20 animate-fade-up delay-3">
+            <section className={`${PAGE_X} pb-28 animate-fade-up delay-3`}>
                 {isLoading ? (
-                    <div className="flex justify-center py-16">
+                    <div className="flex border-t border-fg/40 py-12">
                         <div className="flex items-center gap-3 text-fg/60 text-lg">
-                            <svg className="w-6 h-6 animate-spin" fill="none" viewBox="0 0 24 24">
-                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                            </svg>
+                            <HugeiconsIcon icon={Loading03Icon} className="w-6 h-6 animate-spin" />
                             <span>loading dedications…</span>
                         </div>
                     </div>
                 ) : error ? (
-                    <div className="text-center py-16">
+                    <div className="border-t border-fg/40 py-12">
                         <p className="text-fg/60 text-lg">{error}</p>
                         <button
                             onClick={() => window.location.reload()}
@@ -221,7 +150,7 @@ export default function Home() {
                         </button>
                     </div>
                 ) : filteredSubmissions.length === 0 ? (
-                    <div className="text-center py-16">
+                    <div className="border-t border-fg/40 py-12">
 
                         <h2 className="text-2xl font-bold text-fg mb-3">
                             {searchQuery ? 'no matches found' : 'no dedications yet'}
@@ -242,9 +171,8 @@ export default function Home() {
                     </div>
                 ) : (
                     <>
-                        <p className="text-center text-base text-fg/80 mt-6 mb-6 font-semibold">
-                            <HoverBoldText text={`${filteredSubmissions.length.toLocaleString()} song${filteredSubmissions.length !== 1 ? 's' : ''} shared${searchQuery ? ` matching "${searchQuery}"` : ''}`} baseWeight={400} hoverWeight={1000} radius={3} />
-
+                        <p className="border-t border-fg/40 pt-5 mb-8 font-sans font-bold text-2xl text-fg">
+                            {filteredSubmissions.length.toLocaleString()} song{filteredSubmissions.length !== 1 ? 's' : ''} shared{searchQuery ? ` matching "${searchQuery}"` : ''}
                         </p>
 
                         <MasonryGrid items={filteredSubmissions} trackMetaMap={trackMetaMap} />
@@ -252,7 +180,6 @@ export default function Home() {
                 )}
             </section>
 
-            <ColorPickerFAB />
         </div>
     )
 }
@@ -270,8 +197,8 @@ function MasonryGrid({ items, trackMetaMap }: { items: Submission[]; trackMetaMa
     // responsive column count
     useEffect(() => {
         function update() {
-            const w = window.innerWidth
-            setCols(w >= 1024 ? 3 : w >= 640 ? 2 : 1)
+            const w = containerRef.current?.offsetWidth ?? window.innerWidth
+            setCols(w >= 1080 ? 3 : w >= 680 ? 2 : 1)
         }
         update()
         window.addEventListener('resize', update)

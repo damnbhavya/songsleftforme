@@ -5,9 +5,11 @@ import { Analytics } from "@vercel/analytics/react"
 import './index.css'
 import App from './App'
 import { applyCursors } from './lib/cursors'
+import { restoreSavedTheme } from './lib/themes'
 
 // set up themed cursors with the default rose accent
 applyCursors('#B71036')
+restoreSavedTheme()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

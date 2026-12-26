@@ -646,3 +646,46 @@ input:focus-visible {
     transform: scale(1);
   }
 }
+
+/* ─── Nav Bar ─── */
+.app-nav { animation: navDrop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.nav-item { transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.2s; }
+.nav-item:hover { transform: translateY(-2px) scale(1.04); }
+.nav-item:active { transform: scale(0.9); }
+.nav-wrap { top: calc(env(safe-area-inset-top, 0px) + 1.5rem); }
+/* names are hidden on phones and always shown from tablet width up */
+.nav-label { display: none; }
+@media (min-width: 640px) {
+  .nav-label { display: inline; margin-left: 0.5rem; }
+}
+.nav-pop { animation: navPop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) backwards; }
+
+@keyframes navDrop { from { opacity: 0; transform: translateY(-24px); } }
+@keyframes navPop { from { opacity: 0; transform: scale(0.6); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .app-nav, .nav-pop { animation: none; }
+  .nav-item { transition: none; }
+}
+
+.theme-dark .app-nav { border: 1px solid rgba(255, 255, 255, 0.1); }
+
+.theme-newsprint .app-nav,
+.theme-newsprint .nav-item,
+.theme-newsprint .nav-menu,
+.theme-newsprint .nav-menu button { border-radius: 0 !important; }
+.theme-newsprint .app-nav,
+.theme-newsprint .nav-menu { border: 1px solid #1A1A1A; box-shadow: 4px 4px 0 #1A1A1A; }
+
+/* ─── Modal exit ─── */
+.modal-closing { animation: modalFadeOut 0.22s ease forwards !important; pointer-events: none; }
+.modal-closing > div { animation: modalDropOut 0.22s ease-in forwards !important; }
+.nav-leave { animation: navLeave 0.22s ease-in forwards; }
+
+@keyframes modalFadeOut { to { opacity: 0; } }
+@keyframes modalDropOut { to { opacity: 0; transform: translateY(16px) scale(0.92); } }
+@keyframes navLeave { to { opacity: 0; transform: scale(0.6); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-closing, .modal-closing > div, .nav-leave { animation-duration: 0.01ms !important; }
+}

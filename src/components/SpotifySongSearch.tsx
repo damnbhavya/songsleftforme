@@ -8,156 +8,151 @@ import {
     getSpotifyOEmbed,
     type SpotifyTrack,
 } from '../lib/spotify'
-import { Search } from 'lucide-react'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { Search01Icon, MusicNote01Icon, Cancel01Icon, Loading03Icon } from '@hugeicons/core-free-icons'
 
 interface SpotifySongSearchProps {
     onTrackSelect: (track: SpotifyTrack) => void
-    currentUrl: string
-    className?: string
+    selectedTrack: SpotifyTrack | null
+    onRemove: () => void
 }
 
-export default function SpotifySongSearch({ onTrackSelect, currentUrl, className = '' }: SpotifySongSearchProps) {
+function Cover({ src }: { src: string }) {
+    return (
+        <span className="shrink-0 w-9 h-9 rounded-lg overflow-hidden bg-fg-dark/10 flex items-center justify-center">
+            {src ? (
+                <img src={src} alt="" className="w-full h-full object-cover" />
+            ) : (
+                <HugeiconsIcon icon={MusicNote01Icon} className="w-4 h-4" aria-hidden="true" />
+            )}
+        </span>
+    )
+}
+
+export default function SpotifySongSearch({ onTrackSelect, selectedTrack, onRemove }: SpotifySongSearchProps) {
     const [query, setQuery] = useState('')
     const [results, setResults] = useState<SpotifyTrack[]>([])
     const [isSearching, setIsSearching] = useState(false)
     const [showDropdown, setShowDropdown] = useState(false)
     const containerRef = useRef<HTMLDivElement>(null)
-    const debounceTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined)
 
-    // close dropdown on outside click
+    // close results on outside tap
     useEffect(() => {
-        function handleClickOutside(e: MouseEvent) {
-            if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-                setShowDropdown(false)
-            }
+        function handleOutside(e: PointerEvent) {
+            if (!containerRef.current?.contains(e.target as Node)) setShowDropdown(false)
         }
-        document.addEventListener('mousedown', handleClickOutside)
-        return () => document.removeEventListener('mousedown', handleClickOutside)
+        document.addEventListener('pointerdown', handleOutside)
+        return () => document.removeEventListener('pointerdown', handleOutside)
     }, [])
 
     // handles both text search (debounced) and direct link pasting
     useEffect(() => {
         const trimmed = query.trim()
-        if (!trimmed) {
+        const isLink = isValidSpotifyUrl(trimmed)
+        if (!trimmed || (!isLink && !isSpotifySearchConfigured())) {
             setResults([])
             setShowDropdown(false)
+            setIsSearching(false)
             return
         }
 
-        // if they pasted a spotify link, resolve its metadata so the player renders immediately
-        if (isValidSpotifyUrl(trimmed)) {
-            const trackId = extractSpotifyTrackId(trimmed)!
-            let cancelled = false
-            setIsSearching(true)
-            setResults([])
-            setShowDropdown(false)
-
-            ;(async () => {
-                let track = await getTrackById(trackId)
-                if (!track) {
-                    const oembed = await getSpotifyOEmbed(trimmed)
-                    track = {
-                        id: trackId,
-                        name: oembed?.title || 'Spotify track',
-                        artists: '',
-                        albumName: '',
-                        albumImage: oembed?.thumbnailUrl || '',
-                        url: `https://open.spotify.com/track/${trackId}`,
-                        previewUrl: null,
-                    }
-                }
-                if (!cancelled) {
-                    setIsSearching(false)
-                    onTrackSelect(track)
-                }
-            })()
-
-            return () => {
-                cancelled = true
-            }
-        }
-
-        if (!isSpotifySearchConfigured()) return
-
+        let cancelled = false
         setIsSearching(true)
-        clearTimeout(debounceTimerRef.current)
 
-        debounceTimerRef.current = setTimeout(async () => {
-            const tracks = await searchTracks(trimmed, 6)
-            setResults(tracks)
-            setShowDropdown(tracks.length > 0)
+        const timer = setTimeout(async () => {
+            if (!isLink) {
+                const tracks = await searchTracks(trimmed, 6)
+                if (cancelled) return
+                setResults(tracks)
+                setShowDropdown(tracks.length > 0)
+                setIsSearching(false)
+                return
+            }
+
+            const trackId = extractSpotifyTrackId(trimmed)!
+            let track = await getTrackById(trackId)
+            if (!track) {
+                const oembed = await getSpotifyOEmbed(trimmed)
+                track = {
+                    id: trackId,
+                    name: oembed?.title || 'Spotify track',
+                    artists: '',
+                    albumName: '',
+                    albumImage: oembed?.thumbnailUrl || '',
+                    url: `https://open.spotify.com/track/${trackId}`,
+                    previewUrl: null,
+                }
+            }
+            if (cancelled) return
             setIsSearching(false)
-        }, 350)
+            setQuery('')
+            onTrackSelect(track)
+        }, isLink ? 0 : 350)
 
-        return () => clearTimeout(debounceTimerRef.current)
+        return () => {
+            cancelled = true
+            clearTimeout(timer)
+        }
     }, [query, onTrackSelect])
 
-    const handleSelectTrack = (track: SpotifyTrack) => {
+    const handleSelect = (track: SpotifyTrack) => {
         onTrackSelect(track)
-        setQuery(track.artists ? `${track.name} — ${track.artists}` : track.name)
-        setShowDropdown(false)
+        setQuery('')
+    }
+
+    if (selectedTrack) {
+        return (
+            <div className="h-12 flex items-center gap-3 pl-2 pr-2 rounded-2xl bg-fg-dark/[0.06] text-fg-dark">
+                <Cover src={selectedTrack.albumImage} />
+                <p className="flex-1 min-w-0 truncate font-bold">
+                    {selectedTrack.name}
+                    {selectedTrack.artists && <span className="font-medium text-fg-dark/60"> · {selectedTrack.artists}</span>}
+                </p>
+                <button id="song" type="button" onClick={onRemove} aria-label="Change song"
+                    className="shrink-0 w-9 h-9 rounded-full flex items-center justify-center hover:bg-fg-dark/10 cursor-pointer focus-visible:outline-fg-dark">
+                    <HugeiconsIcon icon={Cancel01Icon} className="w-5 h-5" aria-hidden="true" />
+                </button>
+            </div>
+        )
     }
 
     return (
-        <div ref={containerRef} className={className}>
-            <div className="relative">
-                <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none">
-                    {isSearching ? (
-                        <svg className="w-4 h-4 text-fg/70 animate-spin" fill="none" viewBox="0 0 24 24">
-                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                        </svg>
-                    ) : (
-                        <Search className="w-4 h-4 text-fg/70" strokeWidth={2.5} />
-                    )}
-                </div>
-                <input
-                    type="text"
-                    placeholder="search for a song or paste link..."
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    onFocus={() => results.length > 0 && setShowDropdown(true)}
-                    className="w-full h-11 pl-11 pr-4 rounded-2xl bg-accent text-fg placeholder:text-fg/50 outline-none border-2 border-transparent focus:border-fg/20 transition-all duration-200 text-base font-medium"
-                    autoComplete="off"
-                />
-            </div>
+        <div ref={containerRef} className="relative">
+            <HugeiconsIcon
+                icon={isSearching ? Loading03Icon : Search01Icon}
+                className={`absolute left-5 top-[14px] w-5 h-5 text-fg-dark/40 pointer-events-none ${isSearching ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+            />
+            <input
+                id="song"
+                type="text"
+                placeholder="search or paste a spotify link"
+                autoComplete="off"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onFocus={() => results.length > 0 && setShowDropdown(true)}
+                onKeyDown={(e) => {
+                    if (e.key === 'Enter') e.preventDefault()
+                    if (e.key === 'Escape') setShowDropdown(false)
+                }}
+                className="w-full h-12 pl-13 pr-5 rounded-2xl bg-fg-dark/[0.06] text-fg-dark text-lg font-medium placeholder:text-fg-dark/40 outline-none border-2 border-transparent focus:border-accent transition-colors"
+            />
 
             {showDropdown && (
-                <div className="mt-2 rounded-2xl bg-accent overflow-hidden max-h-[240px] overflow-y-auto animate-[slideDown_0.2s_ease-out]">
+                <ul className="absolute top-full inset-x-0 mt-2 z-30 max-h-72 overflow-y-auto rounded-2xl bg-card-bg text-fg-dark shadow-2xl ring-1 ring-fg-dark/15 p-1.5 animate-[slideDown_0.2s_ease-out]">
                     {results.map((track) => (
-                        <button
-                            key={track.id}
-                            type="button"
-                            onClick={() => handleSelectTrack(track)}
-                            className="w-full flex items-center gap-3 px-4 py-3 hover:bg-fg/10 transition-colors text-left cursor-pointer"
-                        >
-                            <div className="flex-shrink-0 w-10 h-10 rounded-lg overflow-hidden bg-fg/10">
-                                {track.albumImage ? (
-                                    <img src={track.albumImage} alt="" className="w-full h-full object-cover" loading="lazy" />
-                                ) : (
-                                    <div className="w-full h-full flex items-center justify-center text-fg/40">
-                                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                                            <path strokeLinecap="round" strokeLinejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343-2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
-                                        </svg>
-                                    </div>
-                                )}
-                            </div>
-                            <div className="flex-1 min-w-0">
-                                <p className="text-sm font-semibold text-fg truncate">{track.name}</p>
-                                <p className="text-xs text-fg/50 truncate">{track.artists}</p>
-                            </div>
-                        </button>
+                        <li key={track.id}>
+                            <button type="button" onClick={() => handleSelect(track)}
+                                className="w-full flex items-center gap-3 p-2 rounded-xl text-left hover:bg-fg-dark/10 cursor-pointer focus-visible:outline-fg-dark">
+                                <Cover src={track.albumImage} />
+                                <span className="min-w-0">
+                                    <span className="block truncate font-bold">{track.name}</span>
+                                    <span className="block truncate text-sm text-fg-dark/60">{track.artists}</span>
+                                </span>
+                            </button>
+                        </li>
                     ))}
-                </div>
-            )}
-
-            {currentUrl && !showDropdown && (
-                <div className="mt-2 flex items-center gap-2 text-xs text-green-400 font-medium">
-                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                    </svg>
-                    Song selected
-                </div>
+                </ul>
             )}
         </div>
     )

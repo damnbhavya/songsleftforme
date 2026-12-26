@@ -1,6 +1,7 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom'
-import { X, Download, Check, Loader2, Eye, EyeOff, Share2, PaintBucket } from 'lucide-react'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { Cancel01Icon, Download04Icon, Tick02Icon, Loading03Icon, Share08Icon } from '@hugeicons/core-free-icons'
 import {
     buildDedicationCardAsset,
     triggerAssetDownload,
@@ -12,32 +13,18 @@ import {
     type CardAsset,
     type ExportCardData,
 } from '../lib/exportCardImage'
-import {
-    THEMES,
-    NEWSPRINT,
-    applyTheme,
-    getActiveThemeName,
-    areEasterThemesUnlocked,
-    type ThemeDef,
-} from '../lib/themes'
+import { getActiveThemeName, THEME_CHANGE_EVENT } from '../lib/themes'
+import { setNavModal } from '../lib/navClose'
 
 interface DedicationModalProps {
     data: ExportCardData
     onClose: () => void
 }
 
-const RATIOS: { id: AspectRatio; label: string; boxClass: string }[] = [
-    { id: '1:1', label: 'square', boxClass: 'w-3.5 h-3.5' },
-    { id: '9:16', label: 'story', boxClass: 'w-2.5 h-[17px]' },
-]
-
 export default function DedicationModal({ data, onClose }: DedicationModalProps) {
     const [ratio, setRatio] = useState<AspectRatio>('1:1')
     const [showMessage, setShowMessage] = useState(true)
     const [themeName, setThemeName] = useState<string>(() => getActiveThemeName())
-    const [showThemePicker, setShowThemePicker] = useState(false)
-    const [easterUnlocked, setEasterUnlocked] = useState<boolean>(() => areEasterThemesUnlocked())
-    const [justUnlocked, setJustUnlocked] = useState(false)
     const [assetState, setAssetState] = useState<{ key: string; asset: CardAsset } | null>(null)
     const [failedKey, setFailedKey] = useState<string | null>(null)
     const [saved, setSaved] = useState(false)
@@ -45,7 +32,6 @@ export default function DedicationModal({ data, onClose }: DedicationModalProps)
     const [isSharing, setIsSharing] = useState(false)
     const [shareStatus, setShareStatus] = useState<'idle' | 'shared' | 'downloaded' | 'failed'>('idle')
     const assetRef = useRef<CardAsset | null>(null)
-    const themePickerRef = useRef<HTMLDivElement>(null)
     const hasMessage = Boolean(data.message?.trim())
     const { recipientName, message, dateStr, trackName, artistName, albumArt } = data
     const requestKey = `${themeName}|${ratio}|${showMessage}|${recipientName}|${message ?? ''}|${dateStr}|${trackName}|${artistName}|${albumArt ?? ''}`
@@ -53,30 +39,36 @@ export default function DedicationModal({ data, onClose }: DedicationModalProps)
     const isBuilding = assetState?.key !== requestKey && failedKey !== requestKey
     const buildFailed = failedKey === requestKey && !asset
 
-    // Close theme swatch popover on outside click
+    // Redraw the card when the theme is changed from the nav bar
     useEffect(() => {
-        if (!showThemePicker) return
-        const handler = (e: MouseEvent) => {
-            if (themePickerRef.current && !themePickerRef.current.contains(e.target as Node)) {
-                setShowThemePicker(false)
-            }
-        }
-        document.addEventListener('mousedown', handler)
-        return () => document.removeEventListener('mousedown', handler)
-    }, [showThemePicker])
+        const sync = () => setThemeName(getActiveThemeName())
+        window.addEventListener(THEME_CHANGE_EVENT, sync)
+        return () => window.removeEventListener(THEME_CHANGE_EVENT, sync)
+    }, [])
 
-    const handleThemeSelect = (theme: ThemeDef) => {
-        const { justUnlockedEaster, visited } = applyTheme(theme)
-        setThemeName(theme.name)
-        setEasterUnlocked(areEasterThemesUnlocked(visited))
-        if (justUnlockedEaster) {
-            setJustUnlocked(true)
-            setShowThemePicker(true)
-            setTimeout(() => setJustUnlocked(false), 2000)
-        } else {
-            setShowThemePicker(false)
-        }
-    }
+    // play the exit animation first, then unmount
+    const [closing, setClosing] = useState(false)
+    const requestClose = useCallback(() => setClosing(true), [])
+    useEffect(() => {
+        if (!closing) return
+        const timer = setTimeout(onClose, 220)
+        return () => clearTimeout(timer)
+    }, [closing, onClose])
+
+    // Show the card controls in the nav bar while the modal is open
+    useEffect(
+        () =>
+            setNavModal({
+                close: requestClose,
+                closing,
+                ratio,
+                setRatio,
+                hasMessage,
+                showMessage,
+                toggleMessage: () => setShowMessage((prev) => !prev),
+            }),
+        [requestClose, closing, ratio, hasMessage, showMessage]
+    )
 
     // Lock background scroll & allow Escape to close
     useEffect(() => {
@@ -84,7 +76,7 @@ export default function DedicationModal({ data, onClose }: DedicationModalProps)
         document.body.style.overflow = 'hidden'
 
         const onKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onClose()
+            if (e.key === 'Escape') requestClose()
         }
         window.addEventListener('keydown', onKeyDown)
 
@@ -92,7 +84,7 @@ export default function DedicationModal({ data, onClose }: DedicationModalProps)
             document.body.style.overflow = prevOverflow
             window.removeEventListener('keydown', onKeyDown)
         }
-    }, [onClose])
+    }, [requestClose])
 
     // Render to offscreen canvas & encode fast JPEG once whenever options change.
     // The preview renders a real <img> so long-press "Save to Photos" works everywhere,
@@ -212,24 +204,10 @@ export default function DedicationModal({ data, onClose }: DedicationModalProps)
     return createPortal(
         <div
             role="dialog"
-            aria-modal="true"
             aria-label={`Dedication card for ${data.recipientName}`}
-            onClick={onClose}
-            className="dedication-modal-backdrop fixed inset-0 z-[10000] bg-black/65 backdrop-blur-md flex flex-col items-center justify-center p-4 sm:p-6 animate-fade-in"
+            onClick={requestClose}
+            className={`${closing ? 'modal-closing ' : ''}dedication-modal-backdrop fixed inset-0 z-[10000] bg-black/65 backdrop-blur-md flex flex-col items-center justify-center p-4 pt-28 sm:p-6 sm:pt-28 animate-fade-in`}
         >
-            {/* Close button */}
-            <button
-                type="button"
-                onClick={(e) => {
-                    e.stopPropagation()
-                    onClose()
-                }}
-                aria-label="Close"
-                className="dedication-modal-close fixed top-5 right-5 z-[10001] w-11 h-11 rounded-full bg-card-bg text-fg-dark flex items-center justify-center shadow-lg hover:scale-105 active:scale-95 transition-all duration-150 cursor-pointer"
-            >
-                <X className="w-5 h-5" strokeWidth={2.5} />
-            </button>
-
             {/* Modal inner stack */}
             <div
                 onClick={(e) => e.stopPropagation()}
@@ -261,129 +239,27 @@ export default function DedicationModal({ data, onClose }: DedicationModalProps)
                     )}
                     {isBuilding && (
                         <div className="absolute inset-0 bg-black/20 backdrop-blur-[2px] flex items-center justify-center">
-                            <Loader2 className="w-7 h-7 text-white animate-spin" />
+                            <HugeiconsIcon icon={Loading03Icon} className="w-7 h-7 text-white animate-spin" />
                         </div>
                     )}
                 </div>
 
-                {/* Row 1: Format + Message + Theme options */}
-                <div className="dedication-modal-bar relative flex flex-wrap items-center justify-center gap-1.5 bg-card-bg/95 backdrop-blur-md p-1.5 rounded-full shadow-xl border border-black/5">
-                    {RATIOS.map((r) => {
-                        const active = ratio === r.id
-                        return (
-                            <button
-                                key={r.id}
-                                type="button"
-                                onClick={() => setRatio(r.id)}
-                                className={`dedication-modal-ratio flex items-center gap-1.5 h-10 px-4 rounded-full text-sm font-bold transition-all duration-150 cursor-pointer ${
-                                    active
-                                        ? 'bg-accent text-fg shadow-sm'
-                                        : 'text-fg-dark/70 hover:text-fg-dark hover:bg-black/5'
-                                }`}
-                            >
-                                <span
-                                    className={`${r.boxClass} rounded-[3px] border-[1.75px] border-current inline-block flex-shrink-0`}
-                                    aria-hidden="true"
-                                />
-                                {r.label}
-                            </button>
-                        )
-                    })}
-
-                    {hasMessage && (
-                        <button
-                            type="button"
-                            onClick={() => setShowMessage((prev) => !prev)}
-                            title={showMessage ? 'Hide message' : 'Show message'}
-                            aria-pressed={!showMessage}
-                            className={`dedication-modal-toggle flex items-center gap-1.5 h-10 px-4 rounded-full text-sm font-bold transition-all duration-150 cursor-pointer ${
-                                showMessage
-                                    ? 'bg-black/[0.07] text-fg-dark/85 hover:bg-black/[0.12] hover:text-fg-dark'
-                                    : 'bg-accent/18 text-fg-dark hover:bg-accent/25'
-                            }`}
-                        >
-                            {showMessage ? (
-                                <>
-                                    <Eye className="w-4 h-4" strokeWidth={2.25} />
-                                    <span>message</span>
-                                </>
-                            ) : (
-                                <>
-                                    <EyeOff className="w-4 h-4" strokeWidth={2.25} />
-                                    <span>hidden</span>
-                                </>
-                            )}
-                        </button>
-                    )}
-
-                    {/* Theme picker */}
-                    <div ref={themePickerRef} className="relative">
-                        <button
-                            type="button"
-                            onClick={() => setShowThemePicker((prev) => !prev)}
-                            title="Change theme"
-                            aria-label="Change theme"
-                            aria-expanded={showThemePicker}
-                            className="dedication-modal-theme-btn flex items-center justify-center w-10 h-10 rounded-full bg-black/[0.07] text-fg-dark/85 hover:bg-black/[0.12] hover:text-fg-dark transition-all duration-150 cursor-pointer"
-                        >
-                            <PaintBucket className="w-4 h-4" strokeWidth={2.25} />
-                        </button>
-
-                        {showThemePicker && (
-                            <div className="dedication-modal-theme-menu absolute bottom-12 right-0 z-[10002] grid grid-cols-6 gap-2 bg-player-bg/95 backdrop-blur-md p-3.5 rounded-2xl shadow-2xl border border-fg/15 min-w-[258px] animate-[modalPop_0.16s_ease-out]">
-                                {THEMES.map((t) => {
-                                    const active = themeName === t.name
-                                    return (
-                                        <button
-                                            key={t.name}
-                                            type="button"
-                                            onClick={() => handleThemeSelect(t)}
-                                            title={t.isDark ? `${t.name} (dark)` : t.name}
-                                            aria-label={`Switch to ${t.name} theme`}
-                                            className={`w-8 h-8 rounded-full cursor-pointer hover:scale-115 transition-transform duration-150 ${
-                                                active
-                                                    ? 'ring-2 ring-white scale-110 shadow-md'
-                                                    : t.isDark
-                                                        ? 'ring-2 ring-white/35'
-                                                        : 'ring-2 ring-card-bg/40'
-                                            }`}
-                                            style={{ backgroundColor: t.isDark ? (t.accent || t.bg) : t.bg }}
-                                        />
-                                    )
-                                })}
-
-                                {easterUnlocked && (
-                                    <button
-                                        type="button"
-                                        onClick={() => handleThemeSelect(NEWSPRINT)}
-                                        title="📰 Newsprint"
-                                        aria-label="Switch to Newsprint theme"
-                                        className={`w-8 h-8 rounded-full cursor-pointer hover:scale-115 transition-all duration-300 secret-theme-swatch ${
-                                            themeName === NEWSPRINT.name ? 'ring-2 ring-white scale-110' : ''
-                                        } ${justUnlocked ? 'secret-theme-reveal' : ''}`}
-                                    />
-                                )}
-                            </div>
-                        )}
-                    </div>
-                </div>
-
                 {/* Row 2: Save + Direct share actions (separate from options) */}
-                <div className="dedication-modal-actions flex items-center justify-center gap-2.5">
+                <div className="dedication-modal-actions flex w-full min-w-[280px] items-center justify-center gap-2.5">
                     <button
                         type="button"
                         onClick={handleSave}
                         disabled={!asset || isBuilding || isSharing}
-                        className="dedication-modal-save flex items-center gap-2 h-11 px-6 rounded-full bg-card-bg text-fg-dark text-sm font-bold hover:bg-card-bg-hover active:scale-95 transition-all duration-150 shadow-xl cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                        className="dedication-modal-save flex flex-1 items-center justify-center gap-2 h-13 px-6 rounded-full bg-card-bg text-fg-dark font-sans font-bold text-base hover:bg-card-bg-hover active:scale-95 transition-all duration-150 shadow-xl cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                     >
                         {saved ? (
                             <>
-                                <Check className="w-4 h-4" strokeWidth={2.75} />
+                                <HugeiconsIcon icon={Tick02Icon} className="w-4 h-4" strokeWidth={2.75} />
                                 saved!
                             </>
                         ) : (
                             <>
-                                <Download className="w-4 h-4" strokeWidth={2.5} />
+                                <HugeiconsIcon icon={Download04Icon} className="w-4 h-4" strokeWidth={2.5} />
                                 save
                             </>
                         )}
@@ -393,31 +269,31 @@ export default function DedicationModal({ data, onClose }: DedicationModalProps)
                         type="button"
                         onClick={handleShare}
                         disabled={!asset || isBuilding || isSharing}
-                        className="dedication-modal-share flex items-center gap-2 h-11 px-6 rounded-full bg-accent text-fg text-sm font-bold hover:bg-accent-hover active:scale-95 transition-all duration-150 shadow-xl cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                        className="dedication-modal-share flex flex-1 items-center justify-center gap-2 h-13 px-6 rounded-full bg-accent text-fg font-sans font-bold text-base hover:bg-accent-hover active:scale-95 transition-all duration-150 shadow-xl cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                     >
                         {isSharing ? (
                             <>
-                                <Loader2 className="w-4 h-4 animate-spin" />
+                                <HugeiconsIcon icon={Loading03Icon} className="w-4 h-4 animate-spin" />
                                 sharing…
                             </>
                         ) : shareStatus === 'shared' ? (
                             <>
-                                <Check className="w-4 h-4" strokeWidth={2.75} />
+                                <HugeiconsIcon icon={Tick02Icon} className="w-4 h-4" strokeWidth={2.75} />
                                 shared!
                             </>
                         ) : shareStatus === 'downloaded' ? (
                             <>
-                                <Check className="w-4 h-4" strokeWidth={2.75} />
+                                <HugeiconsIcon icon={Tick02Icon} className="w-4 h-4" strokeWidth={2.75} />
                                 saved to share
                             </>
                         ) : shareStatus === 'failed' ? (
                             <>
-                                <X className="w-4 h-4" strokeWidth={2.75} />
+                                <HugeiconsIcon icon={Cancel01Icon} className="w-4 h-4" strokeWidth={2.75} />
                                 try long-press
                             </>
                         ) : (
                             <>
-                                <Share2 className="w-4 h-4" strokeWidth={2.5} />
+                                <HugeiconsIcon icon={Share08Icon} className="w-4 h-4" strokeWidth={2.5} />
                                 share
                             </>
                         )}

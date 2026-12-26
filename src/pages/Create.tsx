@@ -1,15 +1,15 @@
+import { PAGE_X, CTA } from '../lib/ui'
 import { useState, useCallback } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import DOMPurify from 'dompurify'
 import { supabase } from '../lib/supabase'
 import { isValidSpotifyUrl, type SpotifyTrack } from '../lib/spotify'
 import { fetchItunesPreview } from '../lib/itunes'
 import SpotifySongSearch from '../components/SpotifySongSearch'
 import SongPlayer from '../components/SongPlayer'
-import ColorPickerFAB from '../components/ColorPickerFAB'
-import HoverBoldText from '../components/HoverBoldText'
-import { SparkleHover } from '../components/TwinklingSparkles'
-import { ArrowLeft, AudioLines } from 'lucide-react'
+import FitTitle from '../components/FitTitle'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { ArrowRight02Icon, Loading03Icon, MusicNote01Icon } from '@hugeicons/core-free-icons'
 
 const MAX_MESSAGE_LENGTH = 80
 const MAX_NAME_LENGTH = 25
@@ -64,6 +64,7 @@ export default function Create() {
         setFallbackArt(null)
     }
 
+    const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
     const charCount = message.length
     const isCharLimitExceeded = charCount > MAX_MESSAGE_LENGTH
     const isFormValid =
@@ -130,158 +131,115 @@ export default function Create() {
     if (submitSuccess) {
         return (
             <div className="min-h-screen grid-bg flex items-center justify-center px-6">
-                <div className="text-center max-w-sm mx-auto animate-fade-up">
-                    <h2 className="text-3xl sm:text-4xl font-brand italic font-bold text-fg leading-snug mb-3">
-                        sent into the void.
-                    </h2>
-
-                    <p className="text-sm text-fg/60 font-medium max-w-xs mx-auto leading-relaxed">
-                        your song is live — someone will see it soon.
-                    </p>
-
-                    {/* progress bar */}
-                    <div className="mt-8 w-32 mx-auto h-px bg-fg/15 rounded-full overflow-hidden">
-                        <div
-                            className="h-full bg-fg/35 rounded-full"
-                            style={{ animation: 'progress-fill 4s linear forwards' }}
-                        />
-                    </div>
-                    <p className="text-xs text-fg/25 mt-3 font-medium">returning home...</p>
-                </div>
-
-                <style>{`
-                    @keyframes progress-fill {
-                        from { width: 0% }
-                        to   { width: 100% }
-                    }
-                `}</style>
+                <h2 className="font-brand italic text-5xl sm:text-6xl text-fg text-center animate-fade-up">
+                    your song is on the wall.
+                </h2>
             </div>
         )
     }
 
     return (
         <div className="min-h-screen grid-bg">
-            <Link
-                to="/"
-                className="fixed top-5 left-5 z-50 w-11 h-11 sm:w-14 sm:h-14 rounded-full bg-accent/80 text-fg flex items-center justify-center hover:bg-accent transition-all duration-200 cursor-pointer shadow-lg backdrop-blur-sm"
-            >
-                <ArrowLeft className="w-5 h-5 sm:w-6 sm:h-6" />
-            </Link>
+            <header className={`${PAGE_X} pt-40 lg:pt-28 pb-10 animate-fade-up`}>
+                <FitTitle text="dedicate a song" />
+            </header>
 
-            <Link
-                to="/about"
-                className="fixed top-5 right-5 z-50 w-11 h-11 sm:w-14 sm:h-14 rounded-full bg-accent/80 text-fg flex items-center justify-center hover:bg-accent transition-all duration-200 cursor-pointer shadow-lg backdrop-blur-sm"
-            >
-                <AudioLines className="w-5 h-5 sm:w-6 sm:h-6" />
-            </Link>
-
-            <div className="text-center pt-20 pb-6 px-4 animate-fade-up">
-                <SparkleHover>
-                    <h1 className="text-5xl sm:text-6xl md:text-7xl font-brand italic text-fg whitespace-nowrap">
-                        <HoverBoldText text="dedicate a song" baseWeight={400} hoverWeight={800} radius={3} />
-                    </h1>
-                </SparkleHover>
-            </div>
-
-            <form onSubmit={handleSubmit} className="max-w-lg mx-auto px-6 pb-20">
-                <div className="rounded-3xl bg-card-bg shadow-card p-6 sm:p-8 transition-all duration-300 animate-fade-up delay-1">
-                    {/* recipient name — auto-resizing input inside an accent pill */}
-                    <div className="mb-5">
-                        <div className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-accent">
-                            <span className="text-base font-bold text-fg">to:</span>
-                            <div className="relative">
-                                {/* invisible span that sizes the input to fit the text */}
-                                <span className="invisible text-base font-bold whitespace-pre" aria-hidden="true">
-                                    {recipientName || 'someone'}
-                                </span>
-                                <input
-                                    type="text"
-                                    placeholder="someone"
-                                    maxLength={MAX_NAME_LENGTH}
-                                    value={recipientName}
-                                    onChange={(e) => setRecipientName(e.target.value)}
-                                    className="absolute inset-0 bg-transparent text-base font-bold text-fg placeholder:text-fg/50 outline-none w-full"
-                                />
-                            </div>
-                        </div>
+            <form onSubmit={handleSubmit} className={`${PAGE_X} pb-28`}>
+              <div className="grid gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] xl:gap-6">
+                {/* questions — z-20 keeps the song results above what follows */}
+                <div className="relative z-20 min-w-0 space-y-4 rounded-3xl bg-card-bg text-fg-dark shadow-card p-5 sm:p-6 animate-fade-up delay-1">
+                    <div>
+                        <label htmlFor="recipient" className="block mb-2 text-base font-bold text-fg-dark">who is this for?</label>
+                        <input
+                            id="recipient"
+                            type="text"
+                            placeholder="someone"
+                            autoComplete="off"
+                            maxLength={MAX_NAME_LENGTH}
+                            value={recipientName}
+                            onChange={(e) => setRecipientName(e.target.value)}
+                            className="h-12 px-4 w-full rounded-2xl bg-fg-dark/[0.06] text-fg-dark text-lg font-medium placeholder:text-fg-dark/40 outline-none border-2 transition-colors border-transparent focus:border-accent"
+                        />
                     </div>
 
-                    <div className="mb-5">
-                        {selectedTrack && isValidSpotifyUrl(spotifyUrl) ? (
-                            <div>
-                                <SongPlayer
-                                    spotifyUrl={spotifyUrl}
-                                    songTitle={songTitle}
-                                    trackName={selectedTrack.name}
-                                    artistName={selectedTrack.artists}
-                                    albumArt={selectedTrack.albumImage || fallbackArt}
-                                    previewUrl={previewUrl}
-                                    onPreviewResolved={handlePreviewResolved}
-                                />
-                                <button
-                                    type="button"
-                                    onClick={handleRemoveTrack}
-                                    className="mt-2 text-xs font-medium text-fg-dark/50 hover:text-fg-dark/80 transition-colors cursor-pointer"
-                                >
-                                    remove
-                                </button>
-                            </div>
-                        ) : (
-                            <SpotifySongSearch
-                                onTrackSelect={handleTrackSelect}
-                                currentUrl={spotifyUrl}
-                            />
-                        )}
+                    <div>
+                        <label htmlFor="song" className="block mb-2 text-base font-bold text-fg-dark">which song?</label>
+                        <SpotifySongSearch
+                            onTrackSelect={handleTrackSelect}
+                            selectedTrack={selectedTrack}
+                            onRemove={handleRemoveTrack}
+                        />
                     </div>
 
-                    <div className="mb-5">
+                    <div>
+                        <label htmlFor="message" className="block mb-2 text-base font-bold text-fg-dark">what do you want to say?</label>
                         <textarea
+                            id="message"
                             placeholder="what you wish you could say..."
-                            rows={3}
+                            rows={2}
                             value={message}
                             onChange={(e) => setMessage(e.target.value)}
-                            className={`w-full px-4 py-3 bg-transparent text-lg leading-relaxed text-fg-dark/90 font-medium placeholder:text-fg-dark/30 outline-none resize-none rounded-2xl border-2 transition-colors duration-200 ${isCharLimitExceeded
-                                ? 'border-red-400'
-                                : 'border-fg-dark/15 focus:border-accent'
-                                }`}
+                            className={`block px-4 py-3 resize-none w-full rounded-2xl bg-fg-dark/[0.06] text-fg-dark text-lg font-medium placeholder:text-fg-dark/40 outline-none border-2 transition-colors ${isCharLimitExceeded ? 'border-red-400' : 'border-transparent focus:border-accent'}`}
                         />
-                        <div className="flex justify-end mt-1">
-                            <span
-                                className={`text-xs font-medium ${isCharLimitExceeded ? 'text-red-500' : charCount >= MAX_MESSAGE_LENGTH - 10 ? 'text-amber-600' : 'text-fg-dark/60'
-                                    }`}
-                            >
-                                {charCount}/{MAX_MESSAGE_LENGTH}
-                            </span>
-                        </div>
+                        <p className={`mt-1 text-right text-xs ${isCharLimitExceeded ? 'text-red-600 font-bold' : 'text-fg-dark/60 font-medium'}`}>
+                            {charCount}/{MAX_MESSAGE_LENGTH}{isCharLimitExceeded && ' · too long'}
+                        </p>
                     </div>
                 </div>
 
-                {submitError && (
-                    <div className="mt-4 p-4 bg-red-500/10 border border-red-500/20 rounded-2xl text-sm text-red-400 font-medium">
-                        {submitError}
+                {/* live preview — mirrors DedicationCard */}
+                <aside aria-label="Card preview" className="min-w-0 flex flex-col animate-fade-up delay-2">
+                    <div className="flex-1 flex flex-col rounded-3xl bg-card-bg text-fg-dark shadow-card p-5 sm:p-6">
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+                            <span className="text-sm font-bold px-4 py-1.5 rounded-full bg-accent text-fg tracking-wide break-all">
+                                To: {recipientName.trim() || 'someone'}
+                            </span>
+                            <span className="text-sm text-fg-dark/60 font-semibold whitespace-nowrap">{today}</span>
+                        </div>
+
+                        <div>
+                        {selectedTrack ? (
+                            <SongPlayer
+                                key={selectedTrack.id}
+                                spotifyUrl={spotifyUrl}
+                                songTitle={songTitle}
+                                trackName={selectedTrack.name}
+                                artistName={selectedTrack.artists}
+                                albumArt={selectedTrack.albumImage || fallbackArt}
+                                previewUrl={previewUrl}
+                                onPreviewResolved={handlePreviewResolved}
+                            />
+                        ) : (
+                            <div className="min-h-[108px] rounded-2xl border-2 border-dashed border-fg-dark/20 flex items-center justify-center gap-2 text-sm font-semibold text-fg-dark/50">
+                                <HugeiconsIcon icon={MusicNote01Icon} className="w-5 h-5" aria-hidden="true" />
+                                your song
+                            </div>
+                        )}
+                        </div>
+
+                        <p className={`mt-4 flex-1 rounded-2xl bg-fg-dark/[0.06] px-4 py-3 text-lg leading-relaxed font-medium break-words ${message ? 'text-fg-dark/90' : 'text-fg-dark/40'}`}>
+                            {message || 'your words show up here'}
+                        </p>
                     </div>
-                )}
+                </aside>
 
-                <button
-                    type="submit"
-                    disabled={!isFormValid || isSubmitting}
-                    className="w-full mt-6 h-13 bg-accent text-fg rounded-full font-bold text-lg transition-all duration-200 hover:bg-accent-hover disabled:opacity-40 disabled:cursor-not-allowed shadow-md hover:shadow-lg cursor-pointer animate-fade-up delay-2"
-                >
-                    {isSubmitting ? (
-                        <span className="flex items-center justify-center gap-2">
-                            <svg className="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
-                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                            </svg>
-                            Sending...
-                        </span>
-                    ) : (
-                        'share'
+                <div className="min-w-0 xl:col-span-2 animate-fade-up delay-2">
+                    {submitError && (
+                        <div role="alert" className="mb-4 p-4 bg-card-bg rounded-2xl text-sm text-red-600 font-medium">
+                            {submitError}
+                        </div>
                     )}
-                </button>
+                    <button type="submit" disabled={!isFormValid || isSubmitting} className={`${CTA} w-full`}>
+                        {isSubmitting ? 'sending...' : 'send it'}
+                        <HugeiconsIcon
+                            icon={isSubmitting ? Loading03Icon : ArrowRight02Icon}
+                            className={`w-8 h-8 ${isSubmitting ? 'animate-spin' : ''}`}
+                            aria-hidden="true"
+                        />
+                    </button>
+                </div>
+              </div>
             </form>
-
-            <ColorPickerFAB />
         </div>
     )
 }

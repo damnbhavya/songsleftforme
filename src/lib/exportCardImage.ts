@@ -576,7 +576,7 @@ export async function renderDedicationCardCanvas(
     drawBackground(ctx, theme, W, H)
 
     // ─── Top Brand Header (both formats; 9:16 respects Instagram Story top safe zone) ───
-    const headerFontSize = ratio === '9:16' ? 92 : 74
+    const headerFontSize = ratio === '9:16' ? 116 : 96
     const headerCenterY = ratio === '9:16' ? 292 : 138
 
     ctx.save()
@@ -904,7 +904,7 @@ export async function renderDedicationCardCanvas(
     ctx.save()
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.font = `italic 600 ${ratio === '9:16' ? 34 : 30}px "SourceSerif4", Georgia, serif`
+    ctx.font = `700 ${ratio === '9:16' ? 46 : 40}px "BricolageGrotesque", system-ui, sans-serif`
     ctx.fillStyle = theme.isNewsprint ? hexToRgba(theme.fgDark, 0.72) : hexToRgba(theme.fg, 0.88)
     ctx.fillText('songsleftfor.me', W / 2, footerY)
     ctx.restore()

@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
-import { Play, Pause, Loader2, Music } from 'lucide-react'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { PlayIcon, PauseIcon, Loading03Icon, MusicNote01Icon } from '@hugeicons/core-free-icons'
 import {
     extractSpotifyTrackId,
     getSpotifyOEmbed,
@@ -387,7 +388,7 @@ export default function SongPlayer({
         <div
             ref={containerRef}
             data-no-modal="true"
-            className="song-player rounded-2xl bg-accent p-4 flex items-center gap-4 transition-all duration-200 min-h-[108px] cursor-default"
+            className="song-player rounded-2xl bg-accent text-fg p-4 flex items-center gap-4 transition-all duration-200 min-h-[108px] cursor-default"
         >
             {/* Album art */}
             <div
@@ -404,7 +405,7 @@ export default function SongPlayer({
                     />
                 ) : (
                     <div className="w-full h-full flex items-center justify-center opacity-50">
-                        <Music className="w-6 h-6" />
+                        <HugeiconsIcon icon={MusicNote01Icon} className="w-6 h-6" />
                     </div>
                 )}
             </div>
@@ -479,11 +480,11 @@ export default function SongPlayer({
                 className="song-player-play flex-shrink-0 w-11 h-11 rounded-full bg-card-bg text-fg-dark flex items-center justify-center transition-all duration-150 hover:scale-105 active:scale-95 disabled:opacity-40 disabled:hover:scale-100 cursor-pointer disabled:cursor-not-allowed shadow-sm"
             >
                 {isLoadingPreview ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <HugeiconsIcon icon={Loading03Icon} className="w-4 h-4 animate-spin" />
                 ) : isPlaying ? (
-                    <Pause className="w-4 h-4 fill-current" />
+                    <HugeiconsIcon icon={PauseIcon} className="w-4 h-4 fill-current" />
                 ) : (
-                    <Play className="w-4 h-4 fill-current translate-x-[1px]" />
+                    <HugeiconsIcon icon={PlayIcon} className="w-4 h-4 fill-current translate-x-[1px]" />
                 )}
             </button>
         </div>
