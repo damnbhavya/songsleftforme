@@ -37,6 +37,17 @@
   <link rel="preconnect" href="https://open.spotify.com" />
 
   <meta name="theme-color" content="#FF3F6A" />
+  <script>
+    try {
+      var t = JSON.parse(localStorage.getItem('theme-snapshot'));
+      if (t) {
+        var r = document.documentElement;
+        r.setAttribute('style', t.style);
+        t.classes.forEach(function (c) { r.classList.add(c); });
+      }
+    } catch (e) { }
+  </script>
+
 </head>
 
 <body>

@@ -21,6 +21,21 @@ interface DedicationModalProps {
     onClose: () => void
 }
 
+// soft, blurred outline of the card, shown until the first image is ready
+function CardPlaceholder() {
+    return (
+        <div aria-hidden="true" className="absolute inset-0 bg-bg text-fg flex flex-col items-center justify-between p-[8%] blur-[3px]">
+            <div className="skeleton h-[7%] w-2/3 rounded-full" />
+            <div className="w-full rounded-2xl bg-card-bg text-fg-dark p-[6%] space-y-3">
+                <div className="skeleton h-5 w-2/5 rounded-full" />
+                <div className="skeleton h-16 rounded-xl" />
+                <div className="skeleton h-3 w-3/4 rounded" />
+            </div>
+            <div className="skeleton h-[3%] w-1/3 rounded-full" />
+        </div>
+    )
+}
+
 export default function DedicationModal({ data, onClose }: DedicationModalProps) {
     const [ratio, setRatio] = useState<AspectRatio>('1:1')
     const [showMessage, setShowMessage] = useState(true)
@@ -101,8 +116,11 @@ export default function DedicationModal({ data, onClose }: DedicationModalProps)
             albumArt,
         }
 
-        buildDedicationCardAsset(payload, ratio, { showMessage })
-            .then((nextAsset) => {
+        // on redraws (ratio, message, theme) keep the blur long enough to read as a transition
+        const minBlur = new Promise((resolve) => setTimeout(resolve, assetRef.current ? 300 : 0))
+
+        Promise.all([buildDedicationCardAsset(payload, ratio, { showMessage }), minBlur])
+            .then(([nextAsset]) => {
                 if (cancelled) {
                     revokeAssetUrlLater(nextAsset.objectUrl, 1000)
                     return
@@ -196,17 +214,18 @@ export default function DedicationModal({ data, onClose }: DedicationModalProps)
             })
     }
 
-    const previewAspectClass =
+    // explicit size per ratio, so the frame never depends on the image inside it
+    const previewSizeClass =
         ratio === '1:1'
-            ? 'aspect-square max-h-[56vh] sm:max-h-[62vh]'
-            : 'aspect-[9/16] max-h-[60vh] sm:max-h-[66vh]'
+            ? 'aspect-square w-[min(90vw,56vh)] sm:w-[min(90vw,62vh)]'
+            : 'aspect-[9/16] w-[min(90vw,33.75vh)] sm:w-[min(90vw,37.125vh)]'
 
     return createPortal(
         <div
             role="dialog"
             aria-label={`Dedication card for ${data.recipientName}`}
             onClick={requestClose}
-            className={`${closing ? 'modal-closing ' : ''}dedication-modal-backdrop fixed inset-0 z-[10000] bg-black/65 backdrop-blur-md flex flex-col items-center justify-center p-4 pt-28 sm:p-6 sm:pt-28 animate-fade-in`}
+            className={`${closing ? 'modal-closing ' : ''}dedication-modal-backdrop fixed inset-0 z-[10000] bg-black/65 backdrop-blur-md flex flex-col items-center justify-center p-4 pb-28 sm:p-6 sm:pt-28 animate-fade-in`}
         >
             {/* Modal inner stack */}
             <div
@@ -215,33 +234,31 @@ export default function DedicationModal({ data, onClose }: DedicationModalProps)
             >
                 {/* Real <img> preview so mobile long-press "Save to Photos" works in every browser */}
                 <div
-                    className={`dedication-modal-preview relative rounded-3xl overflow-hidden shadow-2xl transition-all duration-200 max-w-[90vw] bg-black/15 ${previewAspectClass}`}
+                    aria-busy={isBuilding}
+                    className={`dedication-modal-preview relative isolate shrink-0 rounded-3xl overflow-hidden shadow-2xl transition-all duration-300 ease-out ${previewSizeClass}`}
                 >
                     {asset ? (
+                        // while redrawing, the last card fills the new shape as a blur
                         <img
                             src={asset.objectUrl}
                             alt={`Dedication card for ${data.recipientName}`}
-                            className="block w-full h-full object-contain"
+                            className={`card-blur-in absolute inset-0 w-full h-full transition-[filter,transform] duration-300 ${failedKey === requestKey ? 'object-contain' : 'object-cover'} ${isBuilding ? 'blur-xl scale-110' : ''}`}
                             style={{
                                 WebkitTouchCallout: 'default',
                                 WebkitUserSelect: 'auto',
                                 userSelect: 'auto',
                             }}
                         />
+                    ) : buildFailed ? (
+                        <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
+                            <p className="text-sm text-white/85 font-medium px-6 text-center">
+                                couldn&apos;t generate image. please try again.
+                            </p>
+                        </div>
                     ) : (
-                        <div className="w-full h-full min-w-[240px] min-h-[240px] flex items-center justify-center">
-                            {buildFailed ? (
-                                <p className="text-sm text-white/85 font-medium px-6 text-center">
-                                    couldn&apos;t generate image. please try again.
-                                </p>
-                            ) : null}
-                        </div>
+                        <CardPlaceholder />
                     )}
-                    {isBuilding && (
-                        <div className="absolute inset-0 bg-black/20 backdrop-blur-[2px] flex items-center justify-center">
-                            <HugeiconsIcon icon={Loading03Icon} className="w-7 h-7 text-white animate-spin" />
-                        </div>
-                    )}
+                    {isBuilding && asset && <div className="skeleton absolute inset-0 text-white" />}
                 </div>
 
                 {/* Row 2: Save + Direct share actions (separate from options) */}

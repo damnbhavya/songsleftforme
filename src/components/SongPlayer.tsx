@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { PlayIcon, PauseIcon, Loading03Icon, MusicNote01Icon } from '@hugeicons/core-free-icons'
+import { PlayIcon, PauseIcon, Loading03Icon, MusicNote03Icon } from '@hugeicons/core-free-icons'
 import {
     extractSpotifyTrackId,
     getSpotifyOEmbed,
@@ -81,6 +81,7 @@ export default function SongPlayer({
 
     const [fetchedMeta, setFetchedMeta] = useState<SpotifyTrack | null>(null)
     const [imageError, setImageError] = useState(false)
+    const [loadedArt, setLoadedArt] = useState<string | null>(null)
     const [isVisible, setIsVisible] = useState(false)
 
     // Audio playback state
@@ -395,17 +396,22 @@ export default function SongPlayer({
                 className="song-player-art relative flex-shrink-0 w-[72px] h-[72px] sm:w-[76px] sm:h-[76px] rounded-xl overflow-hidden"
                 style={{ backgroundColor: 'color-mix(in srgb, currentColor 12%, transparent)' }}
             >
+                {displayArt && loadedArt !== displayArt && (
+                    <div className="skeleton absolute inset-0" />
+                )}
                 {displayArt ? (
                     <img
                         src={displayArt}
                         alt={displayTitle}
                         className="w-full h-full object-cover"
                         loading="lazy"
+                        decoding="async"
+                        onLoad={() => setLoadedArt(displayArt)}
                         onError={() => setImageError(true)}
                     />
                 ) : (
                     <div className="w-full h-full flex items-center justify-center opacity-50">
-                        <HugeiconsIcon icon={MusicNote01Icon} className="w-6 h-6" />
+                        <HugeiconsIcon icon={MusicNote03Icon} className="w-6 h-6" />
                     </div>
                 )}
             </div>
@@ -414,8 +420,8 @@ export default function SongPlayer({
             <div className="flex-1 min-w-0 flex flex-col justify-center gap-1">
                 {isUnresolved ? (
                     <div className="space-y-2">
-                        <div className="h-4 w-3/4 rounded bg-current/15 animate-pulse" />
-                        <div className="h-3 w-1/2 rounded bg-current/10 animate-pulse" />
+                        <div className="skeleton h-4 w-3/4 rounded" />
+                        <div className="skeleton h-3 w-1/2 rounded" />
                     </div>
                 ) : (
                     <>

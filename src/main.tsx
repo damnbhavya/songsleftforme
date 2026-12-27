@@ -6,10 +6,12 @@ import './index.css'
 import App from './App'
 import { applyCursors } from './lib/cursors'
 import { restoreSavedTheme } from './lib/themes'
+import { keepThemeSnapshot } from './lib/themeSnapshot'
 
 // set up themed cursors with the default rose accent
 applyCursors('#B71036')
 restoreSavedTheme()
+keepThemeSnapshot()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

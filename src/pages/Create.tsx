@@ -9,7 +9,7 @@ import SpotifySongSearch from '../components/SpotifySongSearch'
 import SongPlayer from '../components/SongPlayer'
 import FitTitle from '../components/FitTitle'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { ArrowRight02Icon, Loading03Icon, MusicNote01Icon } from '@hugeicons/core-free-icons'
+import { ArrowRight02Icon, Loading03Icon, MusicNote03Icon } from '@hugeicons/core-free-icons'
 
 const MAX_MESSAGE_LENGTH = 80
 const MAX_NAME_LENGTH = 25
@@ -140,7 +140,7 @@ export default function Create() {
 
     return (
         <div className="min-h-screen grid-bg">
-            <header className={`${PAGE_X} pt-40 lg:pt-28 pb-10 animate-fade-up`}>
+            <header className={`${PAGE_X} pt-14 sm:pt-40 lg:pt-28 pb-10 animate-fade-up`}>
                 <FitTitle text="dedicate a song" />
             </header>
 
@@ -199,6 +199,7 @@ export default function Create() {
 
                         <div>
                         {selectedTrack ? (
+                            <div key={selectedTrack.id} className="animate-song-in">
                             <SongPlayer
                                 key={selectedTrack.id}
                                 spotifyUrl={spotifyUrl}
@@ -209,9 +210,10 @@ export default function Create() {
                                 previewUrl={previewUrl}
                                 onPreviewResolved={handlePreviewResolved}
                             />
+                            </div>
                         ) : (
                             <div className="min-h-[108px] rounded-2xl border-2 border-dashed border-fg-dark/20 flex items-center justify-center gap-2 text-sm font-semibold text-fg-dark/50">
-                                <HugeiconsIcon icon={MusicNote01Icon} className="w-5 h-5" aria-hidden="true" />
+                                <HugeiconsIcon icon={MusicNote03Icon} className="w-5 h-5" aria-hidden="true" />
                                 your song
                             </div>
                         )}

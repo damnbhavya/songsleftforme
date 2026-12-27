@@ -9,7 +9,7 @@ import {
     type SpotifyTrack,
 } from '../lib/spotify'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { Search01Icon, MusicNote01Icon, Cancel01Icon, Loading03Icon } from '@hugeicons/core-free-icons'
+import { Search01Icon, MusicNote03Icon, Cancel01Icon, Loading03Icon } from '@hugeicons/core-free-icons'
 
 interface SpotifySongSearchProps {
     onTrackSelect: (track: SpotifyTrack) => void
@@ -23,7 +23,7 @@ function Cover({ src }: { src: string }) {
             {src ? (
                 <img src={src} alt="" className="w-full h-full object-cover" />
             ) : (
-                <HugeiconsIcon icon={MusicNote01Icon} className="w-4 h-4" aria-hidden="true" />
+                <HugeiconsIcon icon={MusicNote03Icon} className="w-4 h-4" aria-hidden="true" />
             )}
         </span>
     )
@@ -58,6 +58,7 @@ export default function SpotifySongSearch({ onTrackSelect, selectedTrack, onRemo
 
         let cancelled = false
         setIsSearching(true)
+        if (!isLink) setShowDropdown(true)
 
         const timer = setTimeout(async () => {
             if (!isLink) {
@@ -138,8 +139,17 @@ export default function SpotifySongSearch({ onTrackSelect, selectedTrack, onRemo
                 className="w-full h-12 pl-13 pr-5 rounded-2xl bg-fg-dark/[0.06] text-fg-dark text-lg font-medium placeholder:text-fg-dark/40 outline-none border-2 border-transparent focus:border-accent transition-colors"
             />
 
-            {showDropdown && (
+            {showDropdown && (results.length > 0 || isSearching) && (
                 <ul className="absolute top-full inset-x-0 mt-2 z-30 max-h-72 overflow-y-auto rounded-2xl bg-card-bg text-fg-dark shadow-2xl ring-1 ring-fg-dark/15 p-1.5 animate-[slideDown_0.2s_ease-out]">
+                    {results.length === 0 && [0, 1, 2].map((i) => (
+                        <li key={i} aria-hidden="true" className="flex items-center gap-3 p-2">
+                            <span className="skeleton shrink-0 w-9 h-9 rounded-lg" />
+                            <span className="flex-1 space-y-2">
+                                <span className="skeleton block h-3.5 w-2/3 rounded" />
+                                <span className="skeleton block h-3 w-1/3 rounded" />
+                            </span>
+                        </li>
+                    ))}
                     {results.map((track) => (
                         <li key={track.id}>
                             <button type="button" onClick={() => handleSelect(track)}

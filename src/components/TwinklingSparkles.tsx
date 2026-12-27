@@ -59,6 +59,21 @@ function createHeadingSparkle(id: number, initial: boolean, compact: boolean): S
     }
 }
 
+// phones and touch screens have no hover
+function useNoHover(): boolean {
+    const query = '(hover: none), (max-width: 639px)'
+    const [noHover, setNoHover] = useState(() => window.matchMedia(query).matches)
+
+    useEffect(() => {
+        const mq = window.matchMedia(query)
+        const update = () => setNoHover(mq.matches)
+        mq.addEventListener('change', update)
+        return () => mq.removeEventListener('change', update)
+    }, [])
+
+    return noHover
+}
+
 function usePrefersReducedMotion(): boolean {
     const [reducedMotion, setReducedMotion] = useState(false)
 
@@ -155,8 +170,8 @@ export function HeadingSparkles({
             aria-hidden="true"
             className={`absolute pointer-events-none transition-opacity duration-700 ease-out z-0 ${
                 compact
-                    ? '-inset-x-5 -inset-y-4 sm:-inset-x-6 sm:-inset-y-5'
-                    : '-inset-x-6 -inset-y-6 sm:-inset-x-10 sm:-inset-y-8'
+                    ? '-inset-x-3 -inset-y-4 sm:-inset-x-6 sm:-inset-y-5'
+                    : '-inset-x-3 -inset-y-6 sm:-inset-x-10 sm:-inset-y-8'
             } ${active ? 'opacity-100' : 'opacity-0'}`}
         >
             {sparkles.map((s) => (
@@ -192,6 +207,7 @@ interface SparkleHoverProps {
 export function SparkleHover({ children, compact = false, className = '' }: SparkleHoverProps) {
     const [active, setActive] = useState(false)
     const [mounted, setMounted] = useState(false)
+    const alwaysOn = useNoHover()
     const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
     useEffect(() => {
@@ -223,7 +239,7 @@ export function SparkleHover({ children, compact = false, className = '' }: Spar
             onMouseEnter={handleEnter}
             onMouseLeave={handleLeave}
         >
-            <HeadingSparkles active={active} mounted={mounted} compact={compact} />
+            <HeadingSparkles active={alwaysOn || active} mounted={alwaysOn || mounted} compact={compact} />
             <div className="relative z-10">{children}</div>
         </div>
     )

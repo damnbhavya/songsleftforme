@@ -96,7 +96,6 @@ select,
     radial-gradient(rgba(255, 241, 228, 0.08) 1px, transparent 1px);
   background-size: 24px 24px, 12px 12px;
   background-position: 0 0, 6px 6px;
-  background-attachment: fixed;
 }
 
 *:focus-visible {
@@ -170,8 +169,8 @@ input:focus-visible {
 /* cards start invisible and slide up when they enter the viewport */
 .card-reveal {
   opacity: 0;
-  transform: translateY(20px);
-  transition: opacity 0.5s ease-out, transform 0.5s ease-out;
+  transform: translateY(16px);
+  transition: opacity 0.45s ease-out, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .card-reveal.visible {
@@ -663,9 +662,27 @@ input:focus-visible {
 @keyframes navDrop { from { opacity: 0; transform: translateY(-24px); } }
 @keyframes navPop { from { opacity: 0; transform: scale(0.6); } }
 
+/* phones: nav sits at the bottom */
+@media (max-width: 639px) {
+  .nav-wrap { top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 0.625rem); }
+  .app-nav { animation-name: navRise; }
+}
+@keyframes navRise { from { opacity: 0; transform: translateY(24px); } }
+
+/* theme tray open / close */
+.nav-menu { transform-origin: top center; }
+.nav-menu-in { animation: menuIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.nav-menu-out { animation: menuOut 0.2s ease-in forwards; pointer-events: none; }
+@media (max-width: 639px) {
+  .nav-menu { transform-origin: bottom center; --menu-shift: 10px; }
+}
+@keyframes menuIn { from { opacity: 0; transform: translateY(var(--menu-shift, -10px)) scale(0.85); } }
+@keyframes menuOut { to { opacity: 0; transform: translateY(var(--menu-shift, -10px)) scale(0.85); } }
+
 @media (prefers-reduced-motion: reduce) {
   .app-nav, .nav-pop { animation: none; }
   .nav-item { transition: none; }
+  .nav-menu-in, .nav-menu-out { animation-duration: 0.01ms; }
 }
 
 .theme-dark .app-nav { border: 1px solid rgba(255, 255, 255, 0.1); }
@@ -688,4 +705,70 @@ input:focus-visible {
 
 @media (prefers-reduced-motion: reduce) {
   .modal-closing, .modal-closing > div, .nav-leave { animation-duration: 0.01ms !important; }
+}
+
+/* ─── About: typewriter ─── */
+.type-char {
+  position: relative;
+  opacity: 0;
+  animation: typeIn 0.01s linear var(--type-delay) forwards;
+}
+.type-char::after {
+  content: '';
+  position: absolute;
+  right: -0.05em;
+  top: 0.15em;
+  bottom: 0.15em;
+  width: max(2px, 0.05em);
+  background: currentColor;
+  opacity: 0;
+  animation: typeCaret var(--type-step) steps(1, end) var(--type-delay);
+}
+@keyframes typeIn { to { opacity: 1; } }
+@keyframes typeCaret { from, to { opacity: 1; } }
+
+/* ─── About: reveal on scroll ─── */
+.reveal { opacity: 0; }
+.in-view .reveal { animation: revealUp 0.4s ease-out var(--reveal-delay, 0s) both; }
+@keyframes revealUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ─── Song picked (create page) ─── */
+.animate-song-in {
+  animation: songIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@keyframes songIn {
+  from { opacity: 0; transform: translateY(14px) scale(0.92); filter: blur(6px); }
+  to { opacity: 1; transform: none; filter: blur(0); }
+}
+
+/* ─── Dedication card preview ─── */
+.card-blur-in { animation: cardBlurIn 0.4s ease-out; }
+@keyframes cardBlurIn { from { opacity: 0; filter: blur(20px); } }
+
+/* ─── Skeletons (tinted from the surrounding text color, so every theme works) ─── */
+@layer components {
+  .skeleton {
+    position: relative;
+    overflow: hidden;
+    background-color: color-mix(in srgb, currentColor 14%, transparent);
+  }
+  .skeleton::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, currentColor 14%, transparent), transparent);
+    animation: shimmer 1.4s ease-in-out infinite;
+  }
+}
+@keyframes shimmer { to { transform: translateX(100%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .type-char { animation: none; opacity: 1; }
+  .type-char::after { display: none; }
+  .reveal { opacity: 1; }
+  .in-view .reveal, .animate-song-in, .card-blur-in, .skeleton::after { animation: none; }
 }

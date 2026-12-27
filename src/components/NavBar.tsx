@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { Home09Icon, MusicNote03Icon, CircleQuestionMarkIcon, BrushCleaningIcon, Cancel01Icon, SquareIcon, SmartPhone01Icon, ViewIcon, ViewOffIcon } from '@hugeicons/core-free-icons'
+import { Home09Icon, MusicNote03Icon, HeartIcon, BrushCleaningIcon, Cancel01Icon, SquareIcon, SmartPhone01Icon, ViewIcon, ViewOffIcon } from '@hugeicons/core-free-icons'
 import { THEMES, NEWSPRINT, applyTheme, getActiveThemeName, areEasterThemesUnlocked, THEME_CHANGE_EVENT, type ThemeDef } from '../lib/themes'
 import { useNavModal } from '../lib/navClose'
 
@@ -13,7 +13,7 @@ const ACTIVE = 'bg-accent text-fg'
 const PAGES = [
     { to: '/', label: 'home', icon: Home09Icon },
     { to: '/create', label: 'dedicate', icon: MusicNote03Icon },
-    { to: '/about', label: 'about', icon: CircleQuestionMarkIcon },
+    { to: '/about', label: 'about', icon: HeartIcon },
 ]
 
 function Content({ icon, label }: { icon: typeof Home09Icon; label: string }) {
@@ -31,6 +31,9 @@ export default function NavBar() {
     const motion = modal?.closing ? 'nav-leave' : 'nav-pop'
     const [themeName, setThemeName] = useState(getActiveThemeName)
     const [open, setOpen] = useState(false)
+    // stays true until the close animation ends
+    const [menuMounted, setMenuMounted] = useState(false)
+    if (open && !menuMounted) setMenuMounted(true)
     const menuRef = useRef<HTMLDivElement>(null)
     const toggleRef = useRef<HTMLButtonElement>(null)
     const [justUnlocked, setJustUnlocked] = useState(false)
@@ -77,7 +80,7 @@ export default function NavBar() {
 
     return (
         <div className="nav-wrap fixed inset-x-0 z-[10001] flex justify-center px-2 pointer-events-none">
-            <nav aria-label="Main" className="app-nav pointer-events-auto relative flex items-center gap-2.5 sm:gap-1 p-2 rounded-[999px] bg-card-bg shadow-xl">
+            <nav aria-label="Main" className="app-nav pointer-events-auto relative flex items-center gap-2.5 sm:gap-1 p-2 rounded-[999px] bg-card-bg shadow-[0_0_16px_rgba(0,0,0,0.14)]">
                 {modal ? (
                     <>
                         <button key="close" type="button" onClick={modal.close} aria-label="Close" className={`${ITEM} ${IDLE} ${motion}`}>
@@ -112,8 +115,12 @@ export default function NavBar() {
                     <Content icon={BrushCleaningIcon} label="theme" />
                 </button>
 
-                {open && (
-                    <div ref={menuRef} className="nav-menu nav-pop absolute top-full mt-3 left-1/2 -translate-x-1/2 w-max grid grid-cols-6 gap-2.5 p-4 rounded-3xl bg-card-bg shadow-2xl">
+                {menuMounted && (
+                    <div ref={menuRef}
+                        onAnimationEnd={(e) => {
+                            if (!open && e.target === e.currentTarget) setMenuMounted(false)
+                        }}
+                        className={`nav-menu ${open ? 'nav-menu-in' : 'nav-menu-out'} absolute bottom-full mb-3 sm:bottom-auto sm:mb-0 sm:top-full sm:mt-3 left-1/2 -translate-x-1/2 w-max grid grid-cols-6 gap-2.5 p-4 rounded-3xl bg-card-bg shadow-2xl`}>
                         {themes.map((t) => (
                             <button key={t.name} type="button" onClick={() => pick(t)} title={t.name}
                                 aria-label={`Switch to ${t.name} theme`} aria-pressed={themeName === t.name}
