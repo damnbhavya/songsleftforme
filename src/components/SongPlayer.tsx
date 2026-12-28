@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { PlayIcon, PauseIcon, Loading03Icon, MusicNote03Icon } from '@hugeicons/core-free-icons'
 import {
@@ -40,7 +40,7 @@ function getSafeSpotifyHref(url: string): string {
     return 'https://open.spotify.com'
 }
 
-export default function SongPlayer({
+function SongPlayer({
     spotifyUrl,
     songTitle,
     trackName: propTrackName,
@@ -106,11 +106,16 @@ export default function SongPlayer({
         return () => observer.disconnect()
     }, [])
 
+    const cachedTitle = resolved.cached?.name
+    const cachedArt = resolved.cached?.albumImage
+    const parsedTrackName = resolved.parsed.trackName
+    const parsedArtistName = resolved.parsed.artistName
+
     // Fallback metadata lookup only if DB, Home batch, and localStorage cache all missed
     useEffect(() => {
         if (!isVisible || !trackId) return
-        const hasTitle = Boolean(propTrackName || prefetchedMeta?.name || resolved.cached?.name)
-        const hasArt = Boolean(propAlbumArt || prefetchedMeta?.albumImage || resolved.cached?.albumImage)
+        const hasTitle = Boolean(propTrackName || prefetchedMeta?.name || cachedTitle)
+        const hasArt = Boolean(propAlbumArt || prefetchedMeta?.albumImage || cachedArt)
         if (hasTitle && hasArt) return
 
         let cancelled = false
@@ -129,8 +134,8 @@ export default function SongPlayer({
 
             const fallbackMeta: SpotifyTrack = {
                 id: trackId!,
-                name: oembed.title || resolved.parsed.trackName || 'Untitled track',
-                artists: resolved.parsed.artistName || '',
+                name: oembed.title || parsedTrackName || 'Untitled track',
+                artists: parsedArtistName || '',
                 albumName: '',
                 albumImage: oembed.thumbnailUrl || '',
                 url: `https://open.spotify.com/track/${trackId}`,
@@ -144,8 +149,19 @@ export default function SongPlayer({
         return () => {
             cancelled = true
         }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isVisible, trackId, propTrackName, propAlbumArt, prefetchedMeta, spotifyUrl])
+    }, [
+        isVisible,
+        trackId,
+        propTrackName,
+        propAlbumArt,
+        prefetchedMeta?.name,
+        prefetchedMeta?.albumImage,
+        cachedTitle,
+        cachedArt,
+        parsedTrackName,
+        parsedArtistName,
+        spotifyUrl,
+    ])
 
     const isUnresolved = !propTrackName && !resolved.meta && !resolved.parsed.trackName
 
@@ -260,3 +276,5 @@ export default function SongPlayer({
         </div>
     )
 }
+
+export default memo(SongPlayer)

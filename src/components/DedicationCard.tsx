@@ -1,10 +1,11 @@
-import { useState, useMemo } from 'react'
+import { lazy, memo, Suspense, useMemo, useState } from 'react'
 import SongPlayer from './SongPlayer'
-import DedicationModal from './DedicationModal'
 import type { Submission } from '../lib/supabase'
 import { extractSpotifyTrackId, type SpotifyTrack } from '../lib/spotify'
 import { resolveTrackMeta } from '../lib/trackCache'
 import type { ExportCardData } from '../lib/cardExport'
+
+const DedicationModal = lazy(() => import('./DedicationModal'))
 
 interface DedicationCardProps {
     submission: Submission
@@ -16,7 +17,7 @@ function formatDate(dateStr: string): string {
     return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
-export default function DedicationCard({ submission, prefetchedMeta }: DedicationCardProps) {
+function DedicationCard({ submission, prefetchedMeta }: DedicationCardProps) {
     const [isModalOpen, setIsModalOpen] = useState(false)
     const recipientName = submission.recipient_name || 'Someone'
     const formattedDate = formatDate(submission.created_at)
@@ -88,11 +89,15 @@ export default function DedicationCard({ submission, prefetchedMeta }: Dedicatio
             </div>
 
             {isModalOpen && (
-                <DedicationModal
-                    data={exportData}
-                    onClose={() => setIsModalOpen(false)}
-                />
+                <Suspense fallback={null}>
+                    <DedicationModal
+                        data={exportData}
+                        onClose={() => setIsModalOpen(false)}
+                    />
+                </Suspense>
             )}
         </>
     )
 }
+
+export default memo(DedicationCard)

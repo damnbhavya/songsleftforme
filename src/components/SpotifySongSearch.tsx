@@ -21,7 +21,7 @@ function Cover({ src }: { src: string }) {
     return (
         <span className="shrink-0 w-9 h-9 rounded-lg overflow-hidden bg-fg-dark/10 flex items-center justify-center">
             {src ? (
-                <img src={src} alt="" className="w-full h-full object-cover" />
+                <img src={src} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover" />
             ) : (
                 <HugeiconsIcon icon={MusicNote03Icon} className="w-4 h-4" aria-hidden="true" />
             )}
