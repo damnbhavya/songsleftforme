@@ -63,8 +63,12 @@ export default function NavBar() {
         }
     }, [open])
 
+    const [lastPathname, setLastPathname] = useState(pathname)
     // close the theme menu when the page changes
-    useEffect(() => setOpen(false), [pathname])
+    if (pathname !== lastPathname) {
+        setLastPathname(pathname)
+        setOpen(false)
+    }
 
     const pick = (theme: ThemeDef) => {
         // stay open the first time the secret theme unlocks, so it can be seen

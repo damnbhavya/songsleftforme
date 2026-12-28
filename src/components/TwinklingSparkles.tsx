@@ -139,7 +139,7 @@ export default function TwinklingSparkles() {
     )
 }
 
-export function HeadingSparkles({
+function HeadingSparkles({
     active,
     mounted,
     compact = false,

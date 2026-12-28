@@ -15,7 +15,7 @@ export interface ThemeDef {
     playerBg?: string
 }
 
-export const LIGHT_THEMES: ThemeDef[] = [
+const LIGHT_THEMES: ThemeDef[] = [
     { name: 'Pink', bg: '#FF3F6A', bgLight: '#FF6B8A', dark: '#B71036', darkHover: '#9A0D2E', cardBg: '#FFDAE2', cardHover: '#FFB5C5', fg: '#FFDAE2' },
     { name: 'Blue', bg: '#3B82F6', bgLight: '#60A5FA', dark: '#1E3A5F', darkHover: '#162D4A', cardBg: '#DBEAFE', cardHover: '#BFDBFE', fg: '#DBEAFE' },
     { name: 'Red', bg: '#DC2626', bgLight: '#EF4444', dark: '#7F1D1D', darkHover: '#661515', cardBg: '#FEE2E2', cardHover: '#FECACA', fg: '#FEE2E2' },
@@ -24,7 +24,7 @@ export const LIGHT_THEMES: ThemeDef[] = [
     { name: 'Amber', bg: '#F59E0B', bgLight: '#FBBF24', dark: '#92400E', darkHover: '#78350F', cardBg: '#FEF3C7', cardHover: '#FDE68A', fg: '#FFFBEB' },
 ]
 
-export const DARK_THEMES: ThemeDef[] = [
+const DARK_THEMES: ThemeDef[] = [
     {
         name: 'Obsidian',
         isDark: true,
@@ -111,7 +111,7 @@ export const NEWSPRINT: ThemeDef = {
     fg: '#1A1A1A',
 }
 
-export const EASTER_THEMES: ThemeDef[] = [NEWSPRINT]
+const EASTER_THEMES: ThemeDef[] = [NEWSPRINT]
 
 const ALL_THEMES: ThemeDef[] = [...THEMES, ...EASTER_THEMES]
 
@@ -128,7 +128,7 @@ function setVar(name: string, value: string): void {
     document.documentElement.style.setProperty(name, value)
 }
 
-export function getVisitedThemes(): Set<string> {
+function getVisitedThemes(): Set<string> {
     try {
         const raw = localStorage.getItem('themes_visited')
         if (!raw) return new Set()
@@ -143,7 +143,7 @@ export function getVisitedThemes(): Set<string> {
     }
 }
 
-export function saveVisitedThemes(set: Set<string>): void {
+function saveVisitedThemes(set: Set<string>): void {
     try {
         localStorage.setItem('themes_visited', JSON.stringify([...set]))
     } catch {
@@ -183,7 +183,7 @@ export function applyTheme(theme: ThemeDef): {
 } {
     const isNewsprint = theme.name === NEWSPRINT.name
 
-    document.documentElement.classList.remove('theme-newsprint', 'theme-dark', 'theme-aurora')
+    document.documentElement.classList.remove('theme-newsprint', 'theme-dark')
 
     if (isNewsprint) {
         document.documentElement.classList.add('theme-newsprint')

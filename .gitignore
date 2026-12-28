@@ -10,7 +10,11 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+coverage
+.eslintcache
+*.tsbuildinfo
 *.local
+supabase/.temp/
 
 # Environment variables
 .env

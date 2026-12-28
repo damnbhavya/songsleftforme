@@ -16,8 +16,6 @@ export const supabase = createClient(
     isConfigured ? supabaseAnonKey : 'placeholder'
 )
 
-export const isSupabaseConfigured = isConfigured
-
 export interface Submission {
     id: string
     recipient_name: string | null

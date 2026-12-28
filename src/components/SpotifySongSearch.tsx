@@ -49,16 +49,9 @@ export default function SpotifySongSearch({ onTrackSelect, selectedTrack, onRemo
     useEffect(() => {
         const trimmed = query.trim()
         const isLink = isValidSpotifyUrl(trimmed)
-        if (!trimmed || (!isLink && !isSpotifySearchConfigured())) {
-            setResults([])
-            setShowDropdown(false)
-            setIsSearching(false)
-            return
-        }
+        if (!trimmed || (!isLink && !isSpotifySearchConfigured())) return
 
         let cancelled = false
-        setIsSearching(true)
-        if (!isLink) setShowDropdown(true)
 
         const timer = setTimeout(async () => {
             if (!isLink) {
@@ -96,6 +89,20 @@ export default function SpotifySongSearch({ onTrackSelect, selectedTrack, onRemo
         }
     }, [query, onTrackSelect])
 
+    const handleQueryChange = (value: string) => {
+        setQuery(value)
+        const trimmed = value.trim()
+        const isLink = isValidSpotifyUrl(trimmed)
+        if (!trimmed || (!isLink && !isSpotifySearchConfigured())) {
+            setResults([])
+            setShowDropdown(false)
+            setIsSearching(false)
+            return
+        }
+        setIsSearching(true)
+        if (!isLink) setShowDropdown(true)
+    }
+
     const handleSelect = (track: SpotifyTrack) => {
         onTrackSelect(track)
         setQuery('')
@@ -130,7 +137,7 @@ export default function SpotifySongSearch({ onTrackSelect, selectedTrack, onRemo
                 placeholder="search or paste a spotify link"
                 autoComplete="off"
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => handleQueryChange(e.target.value)}
                 onFocus={() => results.length > 0 && setShowDropdown(true)}
                 onKeyDown={(e) => {
                     if (e.key === 'Enter') e.preventDefault()

@@ -48,10 +48,6 @@ const JPEG_QUALITY = 0.94
 const IMAGE_FETCH_TIMEOUT_MS = 4000
 const FONT_WAIT_TIMEOUT_MS = 1200
 
-export function getExportDimensions(ratio: AspectRatio) {
-    return DIMENSIONS[ratio]
-}
-
 export function isInAppBrowser(): boolean {
     if (typeof navigator === 'undefined') return false
     const ua = navigator.userAgent || ''
@@ -546,7 +542,7 @@ function drawCardSparkles(
     }
 }
 
-export async function renderDedicationCardCanvas(
+async function renderDedicationCardCanvas(
     canvas: HTMLCanvasElement,
     data: ExportCardData,
     ratio: AspectRatio,

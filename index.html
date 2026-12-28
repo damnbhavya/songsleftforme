@@ -29,11 +29,6 @@
 
   <link rel="canonical" href="https://songsleftfor.me" />
 
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,700;0,900;1,700;1,900&display=swap"
-    rel="stylesheet" />
   <link rel="preconnect" href="https://open.spotify.com" />
 
   <meta name="theme-color" content="#FF3F6A" />
@@ -44,6 +39,8 @@
         var r = document.documentElement;
         r.setAttribute('style', t.style);
         t.classes.forEach(function (c) { r.classList.add(c); });
+      } else if (localStorage.getItem('theme') === 'Newsprint') {
+        document.documentElement.classList.add('theme-newsprint');
       }
     } catch (e) { }
   </script>
@@ -51,7 +48,6 @@
 </head>
 
 <body>
-  <script>try { if (localStorage.getItem('theme') === 'Newsprint') document.documentElement.classList.add('theme-newsprint') } catch (e) { }</script>
   <div id="root"></div>
   <script type="module" src="/src/main.tsx"></script>
 </body>

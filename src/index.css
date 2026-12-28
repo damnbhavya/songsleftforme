@@ -162,10 +162,6 @@ input:focus-visible {
 .delay-4 { animation-delay: 0.5s; }
 .delay-5 { animation-delay: 0.65s; }
 
-.parallax-hero {
-  will-change: transform;
-}
-
 /* cards start invisible and slide up when they enter the viewport */
 .card-reveal {
   opacity: 0;
@@ -291,26 +287,6 @@ input:focus-visible {
   transform: translate(-2px, -2px);
 }
 
-/* song search dropdown */
-.theme-newsprint .bg-accent.rounded-2xl {
-  background: #2A2A2A !important;
-  border: 1px solid #1A1A1A !important;
-  border-radius: 0 !important;
-  box-shadow: 4px 4px 0px #1A1A1A;
-}
-
-.theme-newsprint .bg-accent.rounded-2xl button {
-  color: #F5F0E6 !important;
-}
-
-.theme-newsprint .bg-accent.rounded-2xl button p {
-  color: #F5F0E6 !important;
-}
-
-.theme-newsprint .bg-accent.rounded-2xl button p.text-xs {
-  color: rgba(245, 240, 230, 0.6) !important;
-}
-
 /* buttons and links — offset shadow */
 .theme-newsprint a.rounded-full,
 .theme-newsprint button.rounded-full {
@@ -354,8 +330,7 @@ input:focus-visible {
 }
 
 /* icons in accent buttons */
-.theme-newsprint .bg-accent svg,
-.theme-newsprint .bg-accent\/80 svg {
+.theme-newsprint .bg-accent svg {
   color: #F5F0E6 !important;
 }
 
@@ -386,55 +361,6 @@ input:focus-visible {
 .theme-newsprint .bg-card-bg.shadow-card:hover {
   box-shadow: 8px 8px 0px #1A1A1A !important;
   transform: translate(-3px, -3px);
-}
-
-/* filter dropdown */
-.theme-newsprint .min-w-\[150px\] {
-  background-color: #2A2A2A !important;
-  border: 1px solid #1A1A1A !important;
-  border-radius: 0 !important;
-  box-shadow: 4px 4px 0px #1A1A1A;
-}
-
-.theme-newsprint .min-w-\[150px\] button {
-  color: #F5F0E6 !important;
-  border-radius: 0 !important;
-}
-
-.theme-newsprint .min-w-\[150px\] button:hover {
-  background-color: rgba(245, 240, 230, 0.12) !important;
-}
-
-/* theme picker FAB */
-.theme-newsprint .fixed.bottom-5.right-5 > button {
-  border-radius: 0 !important;
-  border: 1px solid #1A1A1A !important;
-  box-shadow: 3px 3px 0px #1A1A1A;
-}
-
-.theme-newsprint .fixed.bottom-5.right-5 > button:hover {
-  box-shadow: 6px 6px 0px #1A1A1A !important;
-  transform: translate(-2px, -2px);
-}
-
-/* theme picker dropdown */
-.theme-newsprint .fixed.bottom-5.right-5 .grid {
-  border-radius: 0 !important;
-  border: 1px solid #1A1A1A !important;
-  box-shadow: 4px 4px 0px #1A1A1A;
-}
-
-/* color swatches — square, no scale */
-.theme-newsprint .fixed.bottom-5.right-5 .grid button {
-  border-radius: 0 !important;
-  border: 1px solid #1A1A1A !important;
-  box-shadow: 2px 2px 0px #1A1A1A;
-  transition: all 0.15s ease;
-}
-
-.theme-newsprint .fixed.bottom-5.right-5 .grid button:hover {
-  box-shadow: 4px 4px 0px #1A1A1A !important;
-  transform: translate(-2px, -2px) scale(1) !important;
 }
 
 .theme-newsprint ::selection {
@@ -485,36 +411,8 @@ input:focus-visible {
   box-shadow: 8px 8px 0px #1A1A1A !important;
 }
 
-.theme-newsprint .dedication-modal-bar {
-  border-radius: 0 !important;
-  background-color: #FFFDF8 !important;
-  border: 2px solid #1A1A1A !important;
-  box-shadow: 4px 4px 0px #1A1A1A !important;
-}
-
-.theme-newsprint .dedication-modal-ratio,
-.theme-newsprint .dedication-modal-toggle,
-.theme-newsprint .dedication-modal-theme-btn,
 .theme-newsprint .dedication-modal-save,
-.theme-newsprint .dedication-modal-share,
-.theme-newsprint .dedication-modal-close {
-  border-radius: 0 !important;
-  border: 1px solid #1A1A1A !important;
-}
-
-.theme-newsprint .dedication-modal-toggle,
-.theme-newsprint .dedication-modal-theme-btn {
-  background-color: #EDE8DC !important;
-  color: #1A1A1A !important;
-}
-
-.theme-newsprint .dedication-modal-theme-menu {
-  border-radius: 0 !important;
-  border: 1px solid #1A1A1A !important;
-  box-shadow: 4px 4px 0px #1A1A1A !important;
-}
-
-.theme-newsprint .dedication-modal-theme-menu button {
+.theme-newsprint .dedication-modal-share {
   border-radius: 0 !important;
   border: 1px solid #1A1A1A !important;
 }
@@ -525,16 +423,9 @@ input:focus-visible {
   box-shadow: 3px 3px 0px #1A1A1A !important;
 }
 
-.theme-newsprint .dedication-modal-ratio.bg-accent,
 .theme-newsprint .dedication-modal-share {
   background-color: #2A2A2A !important;
   color: #F5F0E6 !important;
-  box-shadow: 3px 3px 0px #1A1A1A !important;
-}
-
-.theme-newsprint .dedication-modal-close {
-  background-color: #FFFDF8 !important;
-  color: #1A1A1A !important;
   box-shadow: 3px 3px 0px #1A1A1A !important;
 }
 
@@ -551,32 +442,8 @@ input:focus-visible {
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-.theme-dark .dedication-modal-bar {
-  border-color: rgba(255, 255, 255, 0.12);
-}
-
-.theme-dark .dedication-modal-toggle,
-.theme-dark .dedication-modal-theme-btn {
-  background-color: rgba(255, 255, 255, 0.10);
-  color: var(--color-fg);
-}
-
-.theme-dark .dedication-modal-toggle:hover,
-.theme-dark .dedication-modal-theme-btn:hover {
-  background-color: rgba(255, 255, 255, 0.16);
-}
-
-.theme-dark .dedication-modal-ratio:not(.bg-accent):hover {
-  background-color: rgba(255, 255, 255, 0.08);
-}
-
-.theme-dark .dedication-modal-save,
-.theme-dark .dedication-modal-close {
+.theme-dark .dedication-modal-save {
   border: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-.theme-dark .dedication-modal-theme-menu {
-  border-color: rgba(255, 255, 255, 0.18);
 }
 
 /* ─── Twinkling Background Sparkles ─── */

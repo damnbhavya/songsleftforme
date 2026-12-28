@@ -187,7 +187,6 @@ const GAP = 32
 function MasonryGrid({ items, trackMetaMap }: { items: Submission[]; trackMetaMap: Map<string, SpotifyTrack> }) {
     const [cols, setCols] = useState(3)
     const containerRef = useRef<HTMLDivElement>(null)
-    const [containerHeight, setContainerHeight] = useState(0)
 
     // responsive column count
     useLayoutEffect(() => {
@@ -224,7 +223,7 @@ function MasonryGrid({ items, trackMetaMap }: { items: Submission[]; trackMetaMa
             colHeights[col] += heights[i] + GAP
         })
 
-        setContainerHeight(Math.max(...colHeights) - GAP)
+        container.style.height = `${Math.max(...colHeights) - GAP}px`
     }, [items, cols])
 
     useLayoutEffect(() => {
@@ -276,7 +275,7 @@ function MasonryGrid({ items, trackMetaMap }: { items: Submission[]; trackMetaMa
     return (
         <div
             ref={containerRef}
-            style={{ position: 'relative', height: containerHeight > 0 ? containerHeight : 'auto' }}
+            style={{ position: 'relative' }}
         >
             {items.map((submission, i) => (
                 <div
