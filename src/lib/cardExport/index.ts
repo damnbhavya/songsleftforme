@@ -67,6 +67,9 @@ async function renderDedicationCardCanvas(
     let headerCenterY: number
     let footerY: number
 
+    const trackTitle = data.trackName || 'Untitled track'
+    const artistLabel = data.artistName || 'Spotify track'
+
     if (ratio === '9:16') {
         // ─── 9:16 Instagram Story Layout (safe-zone padded, equal art padding on top/left/right) ───
         headerCenterY = 292
@@ -85,7 +88,6 @@ async function renderDedicationCardCanvas(
 
         const msgFontSize = 39
         const msgLineHeight = Math.round(msgFontSize * 1.4)
-        ctx.font = `500 ${msgFontSize}px "BricolageGrotesque", system-ui, sans-serif`
 
         const songBoxPad = 34
         const songBoxPadBottom = 34
@@ -93,13 +95,16 @@ async function renderDedicationCardCanvas(
         const artRadius = theme.isNewsprint ? 0 : 22
 
         const gapAfterArt = 28
-        const titleBlockH = 62
+        const titleFont = `700 52px "BricolageGrotesque", system-ui, sans-serif`
+        const titleLineH = 60
+        const titleToArtistGap = 8
         const artistBlockH = 44
 
         const candidateWidths = [800, 760, 720, 680, 640]
         let cardW = candidateWidths[candidateWidths.length - 1]
         let innerW = cardW - cardPadX * 2
         let artSize = innerW - songBoxPad * 2
+        let titleLines: string[] = []
         let msgLines: string[] = []
         let songBoxH = 0
         let gapAfterSongBox = 0
@@ -108,12 +113,16 @@ async function renderDedicationCardCanvas(
         for (const w of candidateWidths) {
             const testInnerW = w - cardPadX * 2
             const testArtSize = testInnerW - songBoxPad * 2
+            ctx.font = titleFont
+            const testTitleLines = wrapText(ctx, trackTitle, testArtSize, 4)
+            const testTitleBlockH = testTitleLines.length * titleLineH + titleToArtistGap
+            ctx.font = `500 ${msgFontSize}px "BricolageGrotesque", system-ui, sans-serif`
             const testMsgLines = cleanMessage ? wrapText(ctx, cleanMessage, testInnerW - 12, 5) : []
             const testSongBoxH =
                 songBoxPad +
                 testArtSize +
                 gapAfterArt +
-                titleBlockH +
+                testTitleBlockH +
                 artistBlockH +
                 songBoxPadBottom
             const testGapAfterSong = testMsgLines.length > 0 ? 32 : 0
@@ -129,6 +138,7 @@ async function renderDedicationCardCanvas(
             cardW = w
             innerW = testInnerW
             artSize = testArtSize
+            titleLines = testTitleLines
             msgLines = testMsgLines
             songBoxH = testSongBoxH
             gapAfterSongBox = testGapAfterSong
@@ -163,14 +173,16 @@ async function renderDedicationCardCanvas(
         ctx.textAlign = 'center'
         ctx.textBaseline = 'top'
 
-        ctx.font = `700 52px "BricolageGrotesque", system-ui, sans-serif`
+        ctx.font = titleFont
         ctx.fillStyle = theme.playerText
-        ctx.fillText(truncateText(ctx, data.trackName || 'Untitled track', songTextMaxW), W / 2, cursorY)
-        cursorY += titleBlockH
+        titleLines.forEach((line, i) => {
+            ctx.fillText(line, W / 2, cursorY + i * titleLineH)
+        })
+        cursorY += titleLines.length * titleLineH + titleToArtistGap
 
         ctx.font = `500 38px "BricolageGrotesque", system-ui, sans-serif`
         ctx.fillStyle = hexToRgba(theme.playerText, 0.74)
-        ctx.fillText(truncateText(ctx, data.artistName || 'Spotify track', songTextMaxW), W / 2, cursorY)
+        ctx.fillText(truncateText(ctx, artistLabel, songTextMaxW), W / 2, cursorY)
         ctx.restore()
 
         if (msgLines.length > 0) {
@@ -198,11 +210,22 @@ async function renderDedicationCardCanvas(
         const pillH = 78
         const gapAfterHeader = 36
 
-        const playerH = 192
+        const minPlayerH = 192
         const playerPad = 24
         const playerRadius = theme.isNewsprint ? 0 : 30
-        const artSize = playerH - playerPad * 2
+        const artSize = minPlayerH - playerPad * 2
         const artRadius = theme.isNewsprint ? 0 : 20
+        const textOffsetX = playerPad + artSize + 30
+        const textMaxW = innerW - playerPad - textOffsetX
+
+        const titleFont = `700 44px "BricolageGrotesque", system-ui, sans-serif`
+        const titleLineH = 52
+        const titleToArtistGap = 8
+        const artistLineH = 40
+        ctx.font = titleFont
+        const titleLines = wrapText(ctx, trackTitle, textMaxW, 4)
+        const textGroupH = titleLines.length * titleLineH + titleToArtistGap + artistLineH
+        const playerH = Math.max(minPlayerH, textGroupH + playerPad * 2)
 
         const msgFontSize = 38
         const msgLineHeight = Math.round(msgFontSize * 1.42)
@@ -233,24 +256,29 @@ async function renderDedicationCardCanvas(
         ctx.restore()
 
         const artX = playerX + playerPad
-        const artY = playerY + playerPad
+        const artY = playerY + (playerH - artSize) / 2
         drawAlbumArt(ctx, theme, albumImg, artX, artY, artSize, artRadius, 0.44, 2)
 
-        const textX = artX + artSize + 30
-        const textMaxW = playerX + innerW - playerPad - textX
-        const centerY = playerY + playerH / 2
+        const textX = playerX + textOffsetX
+        const textTopY = playerY + (playerH - textGroupH) / 2
 
         ctx.save()
         ctx.textAlign = 'left'
-        ctx.textBaseline = 'alphabetic'
+        ctx.textBaseline = 'top'
 
-        ctx.font = `700 44px "BricolageGrotesque", system-ui, sans-serif`
+        ctx.font = titleFont
         ctx.fillStyle = theme.playerText
-        ctx.fillText(truncateText(ctx, data.trackName || 'Untitled track', textMaxW), textX, centerY - 4)
+        titleLines.forEach((line, i) => {
+            ctx.fillText(line, textX, textTopY + i * titleLineH)
+        })
 
         ctx.font = `500 34px "BricolageGrotesque", system-ui, sans-serif`
         ctx.fillStyle = hexToRgba(theme.playerText, 0.72)
-        ctx.fillText(truncateText(ctx, data.artistName || 'Spotify track', textMaxW), textX, centerY + 38)
+        ctx.fillText(
+            truncateText(ctx, artistLabel, textMaxW),
+            textX,
+            textTopY + titleLines.length * titleLineH + titleToArtistGap
+        )
         ctx.restore()
 
         if (msgLines.length > 0) {
