@@ -71,11 +71,13 @@ function SongPlayer({
     const displayArtist = resolved.artistName
     const displayArt = resolved.albumArt && failedArtUrl !== resolved.albumArt ? resolved.albumArt : ''
     const spotifyHref = getSafeSpotifyHref(resolved.meta?.url || spotifyUrl)
+    const isUnresolved = !propTrackName && !resolved.meta && !resolved.parsed.trackName
 
     const {
         isPlaying,
         isLoadingPreview,
         noPreview,
+        needsTapToPlay,
         progress,
         currentTime,
         duration,
@@ -85,6 +87,8 @@ function SongPlayer({
         displayTitle,
         displayArtist,
         displayArt,
+        isVisible,
+        isUnresolved,
         propPreviewUrl,
         spotifyPreviewUrl: resolved.meta?.previewUrl,
         onPreviewResolved,
@@ -163,8 +167,6 @@ function SongPlayer({
         spotifyUrl,
     ])
 
-    const isUnresolved = !propTrackName && !resolved.meta && !resolved.parsed.trackName
-
     return (
         <div
             ref={containerRef}
@@ -241,9 +243,11 @@ function SongPlayer({
                                     ? 'no preview'
                                     : isLoadingPreview
                                         ? 'loading…'
-                                        : isPlaying || currentTime > 0
-                                            ? `${formatTime(currentTime)} / ${formatTime(duration)}`
-                                            : '30s preview'}
+                                        : needsTapToPlay
+                                            ? 'tap to play'
+                                            : isPlaying || currentTime > 0
+                                                ? `${formatTime(currentTime)} / ${formatTime(duration)}`
+                                                : '30s preview'}
                             </span>
                         </div>
                     </>

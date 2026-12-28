@@ -26,15 +26,23 @@ interface UseAudioPreviewOptions {
     displayTitle: string
     displayArtist: string
     displayArt: string
+    isVisible: boolean
+    isUnresolved: boolean
     propPreviewUrl?: string | null
     spotifyPreviewUrl?: string | null
     onPreviewResolved?: (previewUrl: string | null, albumArt: string | null) => void
+}
+
+function isAutoplayBlockedError(err: unknown): boolean {
+    return err instanceof DOMException && err.name === 'NotAllowedError'
 }
 
 export function useAudioPreview({
     displayTitle,
     displayArtist,
     displayArt,
+    isVisible,
+    isUnresolved,
     propPreviewUrl,
     spotifyPreviewUrl,
     onPreviewResolved,
@@ -43,6 +51,7 @@ export function useAudioPreview({
     const [isLoadingPreview, setIsLoadingPreview] = useState(false)
     const [resolvedPreviewUrl, setResolvedPreviewUrl] = useState<string | null>(null)
     const [failedPreview, setFailedPreview] = useState(false)
+    const [needsTapToPlay, setNeedsTapToPlay] = useState(false)
     const [progress, setProgress] = useState(0)
     const [currentTime, setCurrentTime] = useState(0)
     const [duration, setDuration] = useState(30)
@@ -52,15 +61,36 @@ export function useAudioPreview({
     const retriedRefreshRef = useRef(false)
 
     // Derive active preview URL without syncing effects
+    const artistQuery = displayArtist === 'Spotify track' ? '' : displayArtist
     const cachedItunes = displayTitle
-        ? getCachedItunesPreview(
-            normalizePreviewKey(displayTitle, displayArtist === 'Spotify track' ? '' : displayArtist)
-        )
+        ? getCachedItunesPreview(normalizePreviewKey(displayTitle, artistQuery))
         : undefined
     const activePreviewUrl =
         resolvedPreviewUrl || propPreviewUrl || spotifyPreviewUrl || cachedItunes?.previewUrl || null
     const noPreview =
         !activePreviewUrl && (failedPreview || (cachedItunes !== undefined && !cachedItunes.previewUrl))
+
+    // Prefetch preview URL once a card nears the viewport so tapping Play on mobile
+    // can call audio.play() synchronously inside the user gesture (avoiding NotAllowedError).
+    useEffect(() => {
+        if (!isVisible || isUnresolved || activePreviewUrl || noPreview || !displayTitle) return
+
+        let cancelled = false
+        fetchItunesPreview(displayTitle, artistQuery).then((itunes) => {
+            if (cancelled) return
+            if (itunes.previewUrl) {
+                setResolvedPreviewUrl(itunes.previewUrl)
+                onPreviewResolved?.(itunes.previewUrl, itunes.albumArt)
+            } else {
+                setFailedPreview(true)
+                onPreviewResolved?.(null, itunes.albumArt)
+            }
+        })
+
+        return () => {
+            cancelled = true
+        }
+    }, [isVisible, isUnresolved, activePreviewUrl, noPreview, displayTitle, artistQuery, onPreviewResolved])
 
     const pauseAudio = useCallback(() => {
         if (audioRef.current) {
@@ -159,15 +189,25 @@ export function useAudioPreview({
             await audioRef.current.play()
             setIsPlaying(true)
             setFailedPreview(false)
+            setNeedsTapToPlay(false)
             updateMediaSession()
-        } catch {
+        } catch (err) {
+            // Mobile browsers reject audio.play() with NotAllowedError if the user gesture expired
+            // while awaiting a network lookup. Keep the preview URL ready so the next tap plays immediately.
+            if (isAutoplayBlockedError(err)) {
+                setIsPlaying(false)
+                setNeedsTapToPlay(true)
+                notifyPlaybackStopped(controllerRef.current)
+                return
+            }
+
             // Retry once with a fresh iTunes lookup in case a cached URL expired
             if (allowRefresh && !retriedRefreshRef.current) {
                 retriedRefreshRef.current = true
                 setIsLoadingPreview(true)
                 const fresh = await fetchItunesPreview(
                     displayTitle,
-                    displayArtist === 'Spotify track' ? '' : displayArtist,
+                    artistQuery,
                     { forceRefresh: true }
                 )
                 setIsLoadingPreview(false)
@@ -180,6 +220,7 @@ export function useAudioPreview({
             }
             setIsPlaying(false)
             setFailedPreview(true)
+            setNeedsTapToPlay(false)
             notifyPlaybackStopped(controllerRef.current)
         }
     }
@@ -196,19 +237,17 @@ export function useAudioPreview({
         }
 
         if (activePreviewUrl) {
+            setNeedsTapToPlay(false)
             await startPlayback(activePreviewUrl, true)
             return
         }
 
         if (noPreview) return
 
-        // On-demand iTunes lookup (cached in memory + localStorage)
+        // On-demand iTunes lookup (fallback if tapped before prefetch finished)
         setIsLoadingPreview(true)
         retriedRefreshRef.current = false
-        const itunes = await fetchItunesPreview(
-            displayTitle,
-            displayArtist === 'Spotify track' ? '' : displayArtist
-        )
+        const itunes = await fetchItunesPreview(displayTitle, artistQuery)
         setIsLoadingPreview(false)
 
         if (!itunes.previewUrl) {
@@ -238,6 +277,7 @@ export function useAudioPreview({
         isPlaying,
         isLoadingPreview,
         noPreview,
+        needsTapToPlay,
         progress,
         currentTime,
         duration,
