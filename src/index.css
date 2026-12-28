@@ -633,9 +633,49 @@ input:focus-visible {
 }
 @keyframes shimmer { to { transform: translateX(100%); } }
 
+/* ─── Subtle song title marquee ─── */
+.marquee-viewport {
+  overflow: hidden;
+  padding-inline-start: 6px;
+  margin-inline-start: -6px;
+  mask-image: linear-gradient(to right, transparent 0, #000 6px, #000 calc(100% - 16px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 6px, #000 calc(100% - 16px), transparent 100%);
+}
+.marquee-track {
+  display: flex;
+  width: max-content;
+  white-space: nowrap;
+  will-change: transform;
+  animation: marqueeScroll var(--marquee-duration, 14s) linear infinite;
+}
+.marquee-viewport:hover .marquee-track {
+  animation-play-state: paused;
+}
+@keyframes marqueeScroll {
+  0%, 22% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(-50%, 0, 0); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .type-char { animation: none; opacity: 1; }
   .type-char::after { display: none; }
   .reveal { opacity: 1; }
   .in-view .reveal, .animate-song-in, .card-blur-in, .skeleton::after { animation: none; }
+  .marquee-viewport {
+    mask-image: none;
+    -webkit-mask-image: none;
+    padding-inline-start: 0;
+    margin-inline-start: 0;
+    text-overflow: ellipsis;
+  }
+  .marquee-track {
+    animation: none;
+    display: block;
+    width: auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .marquee-duplicate {
+    display: none;
+  }
 }

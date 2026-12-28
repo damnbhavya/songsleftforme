@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { PlayIcon, PauseIcon, Loading03Icon, MusicNote03Icon } from '@hugeicons/core-free-icons'
 import {
@@ -18,7 +18,102 @@ interface SongPlayerProps {
     albumArt?: string | null
     previewUrl?: string | null
     prefetchedMeta?: SpotifyTrack | null
+    marqueeTitle?: boolean
     onPreviewResolved?: (previewUrl: string | null, albumArt: string | null) => void
+}
+
+const MARQUEE_GAP_PX = 40
+const MARQUEE_SPEED_PX_PER_SEC = 28
+const MARQUEE_ACTIVE_FRACTION = 0.78
+
+function SongTitleLink({
+    text,
+    href,
+    marquee,
+}: {
+    text: string
+    href: string
+    marquee: boolean
+}) {
+    const viewportRef = useRef<HTMLDivElement>(null)
+    const measureRef = useRef<HTMLSpanElement>(null)
+    const [marqueeDuration, setMarqueeDuration] = useState<number | null>(null)
+
+    useLayoutEffect(() => {
+        if (!marquee) return
+        const viewport = viewportRef.current
+        const textEl = measureRef.current
+        if (!viewport || !textEl) return
+
+        const measure = () => {
+            const available = viewport.clientWidth
+            const content = textEl.getBoundingClientRect().width
+            if (available > 0 && content > available + 1) {
+                const cycleDistance = content + MARQUEE_GAP_PX
+                const duration = Math.max(9, cycleDistance / MARQUEE_SPEED_PX_PER_SEC / MARQUEE_ACTIVE_FRACTION)
+                setMarqueeDuration(Number(duration.toFixed(2)))
+            } else {
+                setMarqueeDuration(null)
+            }
+        }
+
+        measure()
+        const observer = new ResizeObserver(measure)
+        observer.observe(viewport)
+        let active = true
+        document.fonts?.ready.then(() => {
+            if (active) measure()
+        })
+
+        return () => {
+            active = false
+            observer.disconnect()
+        }
+    }, [marquee, text])
+
+    const isMarqueeActive = marquee && marqueeDuration !== null
+
+    return (
+        <div ref={viewportRef} className="w-full min-w-0">
+            <a
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                title={`Open "${text}" on Spotify`}
+                className={`group/title text-base sm:text-[17px] font-bold leading-tight whitespace-nowrap cursor-pointer ${
+                    isMarqueeActive
+                        ? 'marquee-viewport block'
+                        : 'block w-fit max-w-full truncate hover:underline underline-offset-2 decoration-1'
+                }`}
+            >
+                {isMarqueeActive ? (
+                    <span
+                        className="marquee-track"
+                        style={{ '--marquee-duration': `${marqueeDuration}s` } as React.CSSProperties}
+                    >
+                        <span style={{ paddingRight: `${MARQUEE_GAP_PX}px` }}>
+                            <span
+                                ref={measureRef}
+                                className="group-hover/title:underline underline-offset-2 decoration-1"
+                            >
+                                {text}
+                            </span>
+                        </span>
+                        <span
+                            aria-hidden="true"
+                            className="marquee-duplicate group-hover/title:underline underline-offset-2 decoration-1"
+                            style={{ paddingRight: `${MARQUEE_GAP_PX}px` }}
+                        >
+                            {text}
+                        </span>
+                    </span>
+                ) : (
+                    <span ref={measureRef}>{text}</span>
+                )}
+            </a>
+        </div>
+    )
 }
 
 function formatTime(seconds: number): string {
@@ -48,6 +143,7 @@ function SongPlayer({
     albumArt: propAlbumArt,
     previewUrl: propPreviewUrl,
     prefetchedMeta,
+    marqueeTitle = false,
     onPreviewResolved,
 }: SongPlayerProps) {
     const trackId = extractSpotifyTrackId(spotifyUrl)
@@ -206,16 +302,11 @@ function SongPlayer({
                     </div>
                 ) : (
                     <>
-                        <a
+                        <SongTitleLink
+                            text={displayTitle}
                             href={spotifyHref}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                            title={`Open "${displayTitle}" on Spotify`}
-                            className="text-base sm:text-[17px] font-bold leading-tight truncate hover:underline underline-offset-2 decoration-1 w-fit max-w-full cursor-pointer"
-                        >
-                            {displayTitle}
-                        </a>
+                            marquee={marqueeTitle}
+                        />
                         <p className="text-xs sm:text-sm leading-tight opacity-70 truncate font-medium">
                             {displayArtist}
                         </p>

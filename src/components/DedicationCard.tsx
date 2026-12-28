@@ -77,6 +77,7 @@ function DedicationCard({ submission, prefetchedMeta }: DedicationCardProps) {
                             albumArt={submission.album_art}
                             previewUrl={submission.preview_url}
                             prefetchedMeta={prefetchedMeta}
+                            marqueeTitle
                         />
                     </div>
 
