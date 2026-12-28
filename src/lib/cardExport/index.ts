@@ -86,7 +86,8 @@ async function renderDedicationCardCanvas(
     const footerAscent = footerMetrics.actualBoundingBoxAscent || footerFontSize * 0.45
 
     const TITLE_VISUAL_GAP = 44
-    const LINK_VISUAL_GAP = 40
+    // Extra breathing room below the card to clear the downward drop shadow / Newsprint offset
+    const LINK_VISUAL_GAP = 64
     const headingGap = Math.round(headerDescent + TITLE_VISUAL_GAP)
     const footerGap = Math.round(footerAscent + LINK_VISUAL_GAP)
 
@@ -259,8 +260,8 @@ async function renderDedicationCardCanvas(
         const cardH = cardPadTop + pillH + gapAfterHeader + playerH + gapAfterPlayer + msgHeight + cardPadBottom
         const cardX = (W - cardW) / 2
         const cardY = (H - cardH) / 2 + (headingGap - footerGap) / 2
-        headerCenterY = Math.max(96, cardY - headingGap)
-        footerY = Math.min(H - 64, cardY + cardH + footerGap)
+        headerCenterY = Math.max(80, cardY - headingGap)
+        footerY = Math.min(H - 52, cardY + cardH + footerGap)
 
         drawCardSparkles(ctx, theme, ratio, W, H, cardX, cardY, cardW, cardH)
         drawCardSurface(ctx, theme, cardX, cardY, cardW, cardH, cardRadius)
