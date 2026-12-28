@@ -135,7 +135,7 @@ export function deleteCachedItunesPreview(key: string): void {
     }
 }
 
-export function parseSongTitle(songTitle: string | null | undefined): {
+function parseSongTitle(songTitle: string | null | undefined): {
     trackName: string
     artistName: string
 } {
@@ -150,4 +150,26 @@ export function parseSongTitle(songTitle: string | null | undefined): {
         }
     }
     return { trackName: songTitle.trim(), artistName: '' }
+}
+
+export function resolveTrackMeta(params: {
+    trackId: string | null
+    songTitle?: string | null
+    trackName?: string | null
+    artistName?: string | null
+    albumArt?: string | null
+    bestMeta?: CachedSpotifyMeta | null
+}) {
+    const cached = params.trackId ? getCachedSpotifyMeta(params.trackId) : null
+    const meta = params.bestMeta || cached
+    const parsed = parseSongTitle(params.songTitle)
+
+    return {
+        cached,
+        meta,
+        parsed,
+        trackName: params.trackName || meta?.name || parsed.trackName || 'Untitled track',
+        artistName: params.artistName || meta?.artists || parsed.artistName || 'Spotify track',
+        albumArt: params.albumArt || meta?.albumImage || '',
+    }
 }

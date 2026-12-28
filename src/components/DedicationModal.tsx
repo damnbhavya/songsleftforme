@@ -12,9 +12,9 @@ import {
     type AspectRatio,
     type CardAsset,
     type ExportCardData,
-} from '../lib/exportCardImage'
+} from '../lib/cardExport'
 import { getActiveThemeName, THEME_CHANGE_EVENT } from '../lib/themes'
-import { setNavModal } from '../lib/navClose'
+import { setNavModal } from '../lib/navModalStore'
 
 interface DedicationModalProps {
     data: ExportCardData

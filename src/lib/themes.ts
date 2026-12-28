@@ -258,3 +258,22 @@ export function restoreSavedTheme(): void {
     const match = ALL_THEMES.find((t) => t.name === saved)
     if (match) applyTheme(match)
 }
+
+// saves the applied theme so the script in index.html can paint it before the app loads
+export function keepThemeSnapshot(): void {
+    const root = document.documentElement
+
+    const save = () => {
+        try {
+            localStorage.setItem('theme-snapshot', JSON.stringify({
+                style: root.getAttribute('style') ?? '',
+                classes: Array.from(root.classList).filter((c) => c.startsWith('theme-')),
+            }))
+        } catch {
+            // storage blocked: the theme still works, it just flashes on load
+        }
+    }
+
+    save()
+    new MutationObserver(save).observe(root, { attributes: true, attributeFilter: ['style', 'class'] })
+}

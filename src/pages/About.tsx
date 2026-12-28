@@ -2,7 +2,7 @@ import { CTA } from '../lib/ui'
 import { Link } from 'react-router-dom'
 import { SparkleHover } from '../components/TwinklingSparkles'
 import TypeText from '../components/TypeText'
-import { useInView } from '../lib/useInView'
+import { useInView } from '../hooks/useInView'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { ArrowRight02Icon, InstagramIcon, SpotifyIcon } from '@hugeicons/core-free-icons'
 

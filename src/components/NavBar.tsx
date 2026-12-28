@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { Home09Icon, MusicNote03Icon, HeartIcon, BrushCleaningIcon, Cancel01Icon, SquareIcon, SmartPhone01Icon, ViewIcon, ViewOffIcon } from '@hugeicons/core-free-icons'
 import { THEMES, NEWSPRINT, applyTheme, getActiveThemeName, areEasterThemesUnlocked, THEME_CHANGE_EVENT, type ThemeDef } from '../lib/themes'
-import { useNavModal } from '../lib/navClose'
+import { useNavModal } from '../lib/navModalStore'
 
 const ITEM =
     'nav-item flex items-center justify-center h-11 min-w-11 sm:px-4 rounded-[999px] text-sm font-bold whitespace-nowrap cursor-pointer focus-visible:outline-fg-dark'

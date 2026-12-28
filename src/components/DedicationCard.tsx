@@ -3,8 +3,8 @@ import SongPlayer from './SongPlayer'
 import DedicationModal from './DedicationModal'
 import type { Submission } from '../lib/supabase'
 import { extractSpotifyTrackId, type SpotifyTrack } from '../lib/spotify'
-import { getCachedSpotifyMeta, parseSongTitle } from '../lib/trackCache'
-import type { ExportCardData } from '../lib/exportCardImage'
+import { resolveTrackMeta } from '../lib/trackCache'
+import type { ExportCardData } from '../lib/cardExport'
 
 interface DedicationCardProps {
     submission: Submission
@@ -22,31 +22,22 @@ export default function DedicationCard({ submission, prefetchedMeta }: Dedicatio
     const formattedDate = formatDate(submission.created_at)
 
     const exportData = useMemo<ExportCardData>(() => {
-        const trackId = extractSpotifyTrackId(submission.spotify_url)
-        const cached = trackId ? getCachedSpotifyMeta(trackId) : null
-        const parsed = parseSongTitle(submission.song_title)
+        const meta = resolveTrackMeta({
+            trackId: extractSpotifyTrackId(submission.spotify_url),
+            songTitle: submission.song_title,
+            trackName: submission.track_name,
+            artistName: submission.artist_name,
+            albumArt: submission.album_art,
+            bestMeta: prefetchedMeta,
+        })
 
         return {
             recipientName,
             message: submission.message,
             dateStr: formattedDate,
-            trackName:
-                submission.track_name ||
-                prefetchedMeta?.name ||
-                cached?.name ||
-                parsed.trackName ||
-                'Untitled track',
-            artistName:
-                submission.artist_name ||
-                prefetchedMeta?.artists ||
-                cached?.artists ||
-                parsed.artistName ||
-                'Spotify track',
-            albumArt:
-                submission.album_art ||
-                prefetchedMeta?.albumImage ||
-                cached?.albumImage ||
-                null,
+            trackName: meta.trackName,
+            artistName: meta.artistName,
+            albumArt: meta.albumArt || null,
         }
     }, [submission, prefetchedMeta, recipientName, formattedDate])
 

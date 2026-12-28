@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef, type ReactNode } from 'react'
+import { useMediaQuery } from '../hooks/useMediaQuery'
 
 interface SparkleItem {
     id: number
@@ -59,36 +60,6 @@ function createHeadingSparkle(id: number, initial: boolean, compact: boolean): S
     }
 }
 
-// phones and touch screens have no hover
-function useNoHover(): boolean {
-    const query = '(hover: none), (max-width: 639px)'
-    const [noHover, setNoHover] = useState(() => window.matchMedia(query).matches)
-
-    useEffect(() => {
-        const mq = window.matchMedia(query)
-        const update = () => setNoHover(mq.matches)
-        mq.addEventListener('change', update)
-        return () => mq.removeEventListener('change', update)
-    }, [])
-
-    return noHover
-}
-
-function usePrefersReducedMotion(): boolean {
-    const [reducedMotion, setReducedMotion] = useState(false)
-
-    useEffect(() => {
-        if (typeof window === 'undefined' || !window.matchMedia) return
-        const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
-        const update = () => setReducedMotion(mq.matches)
-        update()
-        mq.addEventListener('change', update)
-        return () => mq.removeEventListener('change', update)
-    }, [])
-
-    return reducedMotion
-}
-
 function SparkleGlyph() {
     return (
         <svg viewBox="0 0 24 24" fill="currentColor" className="w-full h-full block">
@@ -97,30 +68,21 @@ function SparkleGlyph() {
     )
 }
 
-export default function TwinklingSparkles() {
-    const [sparkles, setSparkles] = useState<SparkleItem[]>(() =>
-        Array.from({ length: SPARKLE_COUNT }, (_, i) => createSparkle(i, true))
-    )
-    const reducedMotion = usePrefersReducedMotion()
-
-    // Move each sparkle to a fresh random spot after every fade-in/fade-out cycle
-    const respawnSparkle = useCallback((id: number) => {
-        setSparkles((prev) =>
-            prev.map((item) => (item.id === id ? createSparkle(id, false) : item))
-        )
-    }, [])
-
-    if (reducedMotion) return null
-
+function SparkleLayer({
+    sparkles,
+    onRespawn,
+    className,
+}: {
+    sparkles: SparkleItem[]
+    onRespawn: (id: number) => void
+    className: string
+}) {
     return (
-        <div
-            aria-hidden="true"
-            className="twinkling-sparkles fixed inset-0 pointer-events-none overflow-hidden z-0"
-        >
+        <div aria-hidden="true" className={className}>
             {sparkles.map((s) => (
                 <span
                     key={`${s.id}-${s.x.toFixed(2)}-${s.y.toFixed(2)}`}
-                    onAnimationEnd={() => respawnSparkle(s.id)}
+                    onAnimationEnd={() => onRespawn(s.id)}
                     className="twinkle-star absolute"
                     style={{
                         left: `${s.x}%`,
@@ -136,6 +98,30 @@ export default function TwinklingSparkles() {
                 </span>
             ))}
         </div>
+    )
+}
+
+export default function TwinklingSparkles() {
+    const [sparkles, setSparkles] = useState<SparkleItem[]>(() =>
+        Array.from({ length: SPARKLE_COUNT }, (_, i) => createSparkle(i, true))
+    )
+    const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+
+    // Move each sparkle to a fresh random spot after every fade-in/fade-out cycle
+    const respawnSparkle = useCallback((id: number) => {
+        setSparkles((prev) =>
+            prev.map((item) => (item.id === id ? createSparkle(id, false) : item))
+        )
+    }, [])
+
+    if (reducedMotion) return null
+
+    return (
+        <SparkleLayer
+            sparkles={sparkles}
+            onRespawn={respawnSparkle}
+            className="twinkling-sparkles fixed inset-0 pointer-events-none overflow-hidden z-0"
+        />
     )
 }
 
@@ -152,7 +138,7 @@ function HeadingSparkles({
     const [sparkles, setSparkles] = useState<SparkleItem[]>(() =>
         Array.from({ length: count }, (_, i) => createHeadingSparkle(i, true, compact))
     )
-    const reducedMotion = usePrefersReducedMotion()
+    const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
 
     const respawnSparkle = useCallback(
         (id: number) => {
@@ -166,33 +152,15 @@ function HeadingSparkles({
     if (reducedMotion || !mounted) return null
 
     return (
-        <div
-            aria-hidden="true"
+        <SparkleLayer
+            sparkles={sparkles}
+            onRespawn={respawnSparkle}
             className={`absolute pointer-events-none transition-opacity duration-700 ease-out z-0 ${
                 compact
                     ? '-inset-x-3 -inset-y-4 sm:-inset-x-6 sm:-inset-y-5'
                     : '-inset-x-3 -inset-y-6 sm:-inset-x-10 sm:-inset-y-8'
             } ${active ? 'opacity-100' : 'opacity-0'}`}
-        >
-            {sparkles.map((s) => (
-                <span
-                    key={`${s.id}-${s.x.toFixed(2)}-${s.y.toFixed(2)}`}
-                    onAnimationEnd={() => respawnSparkle(s.id)}
-                    className="twinkle-star absolute"
-                    style={{
-                        left: `${s.x}%`,
-                        top: `${s.y}%`,
-                        width: `${s.size}px`,
-                        height: `${s.size}px`,
-                        '--twinkle-opacity': s.peakOpacity,
-                        animationDuration: `${s.duration}s`,
-                        animationDelay: `${s.delay}s`,
-                    } as React.CSSProperties}
-                >
-                    <SparkleGlyph />
-                </span>
-            ))}
-        </div>
+        />
     )
 }
 
@@ -207,7 +175,7 @@ interface SparkleHoverProps {
 export function SparkleHover({ children, compact = false, className = '' }: SparkleHoverProps) {
     const [active, setActive] = useState(false)
     const [mounted, setMounted] = useState(false)
-    const alwaysOn = useNoHover()
+    const alwaysOn = useMediaQuery('(hover: none), (max-width: 639px)')
     const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
     useEffect(() => {
