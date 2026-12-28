@@ -8,7 +8,142 @@ import {
     type CachedItunesPreview,
 } from './trackCache'
 
+interface ItunesTrackResult {
+    trackName?: string
+    artistName?: string
+    previewUrl?: string
+    artworkUrl100?: string
+}
+
+const STOREFRONTS = ['US', 'IN', 'GB'] as const
+const SEARCH_LIMIT = 5
+const TIMEOUT_MS = 10000
+const UNWANTED_TAGS = /\b(karaoke|tribute|cover|lullaby|8-?bit|ringtone|instrumental|originally performed by|made famous by)\b/i
+
 const inFlightRequests = new Map<string, Promise<CachedItunesPreview>>()
+
+function normalizeForMatch(value: string): string {
+    return value
+        .normalize('NFKD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+}
+
+function cleanTrackTitle(title: string): string {
+    return title
+        .replace(/\s*[([][^)\]]*\b(feat\.?|ft\.?|with|from|remaster(?:ed)?|deluxe|version|edit|mono|stereo|soundtrack|motion picture|bonus track|explicit|clean|single|album|live|acoustic|reissue|anniversary)\b[^)\]]*[)\]]/gi, '')
+        .replace(/\s+-\s+(remaster(?:ed)?|live|acoustic|radio edit|single version|album version|original mix|from\s.+|deluxe.+|mono|stereo|bonus track|feat\.?\s.+|ft\.?\s.+).*$/i, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+}
+
+function containsPhrase(haystack: string, needle: string): boolean {
+    if (!haystack || !needle) return false
+    return ` ${haystack} `.includes(` ${needle} `)
+}
+
+function getArtistList(artist: string): string[] {
+    return artist
+        .split(/,|&|\bfeat\.?\b|\bft\.?\b|\bx\b/i)
+        .map((part) => normalizeForMatch(part))
+        .filter((part) => part.length > 0)
+}
+
+function toHighResArt(url?: string): string | null {
+    return url ? String(url).replace('100x100', '600x600') : null
+}
+
+function scoreCandidate(
+    candidate: ItunesTrackResult,
+    wantedRawTitle: string,
+    wantedCleanTitle: string,
+    wantedArtists: string[]
+): number {
+    const rawCandidateTitle = candidate.trackName || ''
+    const candRawNorm = normalizeForMatch(rawCandidateTitle)
+    const candCleanNorm = normalizeForMatch(cleanTrackTitle(rawCandidateTitle))
+    const candArtistNorm = normalizeForMatch(candidate.artistName || '')
+
+    if (!candRawNorm) return -1
+
+    // Reject obvious covers/karaoke/tributes unless the requested song itself mentions them
+    const unwantedInCandidate = UNWANTED_TAGS.exec(rawCandidateTitle)
+    if (unwantedInCandidate && !UNWANTED_TAGS.test(wantedRawTitle)) {
+        return -1
+    }
+
+    // Require strong title match
+    let titleScore: number
+    if (candRawNorm === wantedRawTitle) {
+        titleScore = 100
+    } else if (candCleanNorm && candCleanNorm === wantedCleanTitle) {
+        titleScore = 85
+    } else if (wantedCleanTitle.length >= 4 && containsPhrase(candCleanNorm, wantedCleanTitle)) {
+        titleScore = 60
+    } else if (candCleanNorm.length >= 4 && containsPhrase(wantedCleanTitle, candCleanNorm)) {
+        titleScore = 50
+    } else {
+        return -1
+    }
+
+    // Require artist match whenever we know the artist
+    let artistScore = 0
+    if (wantedArtists.length > 0) {
+        const primary = wantedArtists[0]
+        if (primary && candArtistNorm.includes(primary)) {
+            artistScore = 40
+        } else if (wantedArtists.some((a) => a.length >= 2 && candArtistNorm.includes(a))) {
+            artistScore = 25
+        } else if (candArtistNorm && primary.includes(candArtistNorm)) {
+            artistScore = 20
+        } else {
+            return -1
+        }
+    }
+
+    return titleScore + artistScore + (candidate.previewUrl ? 15 : 0)
+}
+
+async function queryStorefront(
+    term: string,
+    country: string,
+    wantedRawTitle: string,
+    wantedCleanTitle: string,
+    wantedArtists: string[],
+    signal: AbortSignal
+): Promise<CachedItunesPreview | null> {
+    const encoded = encodeURIComponent(term.trim())
+    const response = await fetch(
+        `https://itunes.apple.com/search?term=${encoded}&media=music&entity=song&country=${country}&limit=${SEARCH_LIMIT}`,
+        { signal }
+    )
+
+    if (!response.ok) return null
+
+    const data = await response.json()
+    const results: ItunesTrackResult[] = Array.isArray(data?.results) ? data.results : []
+
+    let best: ItunesTrackResult | null = null
+    let bestScore = -1
+
+    for (const item of results) {
+        const score = scoreCandidate(item, wantedRawTitle, wantedCleanTitle, wantedArtists)
+        if (score > bestScore) {
+            bestScore = score
+            best = item
+        }
+    }
+
+    if (!best) return null
+
+    return {
+        previewUrl: best.previewUrl || null,
+        albumArt: toHighResArt(best.artworkUrl100),
+    }
+}
 
 export async function fetchItunesPreview(
     trackName: string,
@@ -35,33 +170,49 @@ export async function fetchItunesPreview(
 
     const promise = (async (): Promise<CachedItunesPreview> => {
         const controller = new AbortController()
-        const timeoutId = setTimeout(() => controller.abort(), 8000)
+        const timeoutId = setTimeout(() => controller.abort(), TIMEOUT_MS)
 
         try {
-            const searchQuery = encodeURIComponent(`${cleanTrack} ${cleanArtist}`.trim())
-            const response = await fetch(
-                `https://itunes.apple.com/search?term=${searchQuery}&media=music&entity=song&limit=1`,
-                { signal: controller.signal }
-            )
+            const strippedTitle = cleanTrackTitle(cleanTrack) || cleanTrack
+            const primaryArtist = cleanArtist.split(',')[0]?.trim() || ''
+            const rawTerm = `${cleanTrack} ${cleanArtist}`.trim()
+            const cleanedTerm = `${strippedTitle} ${primaryArtist}`.trim()
 
-            if (!response.ok) {
-                return { previewUrl: null, albumArt: null }
-            }
+            const wantedRawTitle = normalizeForMatch(cleanTrack)
+            const wantedCleanTitle = normalizeForMatch(strippedTitle)
+            const wantedArtists = getArtistList(cleanArtist)
 
-            const data = await response.json()
-            if (data.results && data.results.length > 0) {
-                const track = data.results[0]
-                const result: CachedItunesPreview = {
-                    albumArt: track.artworkUrl100
-                        ? String(track.artworkUrl100).replace('100x100', '600x600')
-                        : null,
-                    previewUrl: track.previewUrl || null,
+            // Try cleaned query first if it's simpler, then raw query only if different
+            const terms = cleanedTerm && cleanedTerm.toLowerCase() !== rawTerm.toLowerCase()
+                ? [cleanedTerm, rawTerm]
+                : [rawTerm]
+
+            let fallbackArt: string | null = null
+
+            for (const term of terms) {
+                for (const country of STOREFRONTS) {
+                    const match = await queryStorefront(
+                        term,
+                        country,
+                        wantedRawTitle,
+                        wantedCleanTitle,
+                        wantedArtists,
+                        controller.signal
+                    )
+                    if (!match) continue
+                    if (match.albumArt && !fallbackArt) fallbackArt = match.albumArt
+                    if (match.previewUrl) {
+                        const found: CachedItunesPreview = {
+                            previewUrl: match.previewUrl,
+                            albumArt: match.albumArt || fallbackArt,
+                        }
+                        setCachedItunesPreview(key, found)
+                        return found
+                    }
                 }
-                setCachedItunesPreview(key, result)
-                return result
             }
 
-            const empty: CachedItunesPreview = { previewUrl: null, albumArt: null }
+            const empty: CachedItunesPreview = { previewUrl: null, albumArt: fallbackArt }
             setCachedItunesPreview(key, empty)
             return empty
         } catch {
