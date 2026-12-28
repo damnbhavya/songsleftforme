@@ -70,12 +70,32 @@ async function renderDedicationCardCanvas(
     const trackTitle = data.trackName || 'Untitled track'
     const artistLabel = data.artistName || 'Spotify track'
 
+    // Shared visual whitespace between the rendered glyphs and the card edges,
+    // matching the 9:16 Story safe-zone proportions across both formats.
+    const headerFontSize = ratio === '9:16' ? 116 : 96
+    const headerFont = `italic 600 ${headerFontSize}px "SourceSerif4", Georgia, serif`
+    const footerFontSize = ratio === '9:16' ? 46 : 40
+    const footerFont = `700 ${footerFontSize}px "BricolageGrotesque", system-ui, sans-serif`
+
+    ctx.textBaseline = 'middle'
+    ctx.font = headerFont
+    const headerMetrics = ctx.measureText('songs left for me')
+    const headerDescent = headerMetrics.actualBoundingBoxDescent || headerFontSize * 0.31
+    ctx.font = footerFont
+    const footerMetrics = ctx.measureText('songsleftfor.me')
+    const footerAscent = footerMetrics.actualBoundingBoxAscent || footerFontSize * 0.45
+
+    const TITLE_VISUAL_GAP = 44
+    const LINK_VISUAL_GAP = 40
+    const headingGap = Math.round(headerDescent + TITLE_VISUAL_GAP)
+    const footerGap = Math.round(footerAscent + LINK_VISUAL_GAP)
+
     if (ratio === '9:16') {
         // ─── 9:16 Instagram Story Layout (safe-zone padded, equal art padding on top/left/right) ───
-        headerCenterY = 292
-        footerY = H - 230
-        const windowTop = 372
-        const windowBottom = footerY - 58
+        const minHeaderY = 292
+        const maxFooterY = H - 230
+        const windowTop = minHeaderY + headingGap
+        const windowBottom = maxFooterY - footerGap
         const windowCenterY = (windowTop + windowBottom) / 2
         const maxCardH = windowBottom - windowTop
         const cardPadX = 48
@@ -149,6 +169,8 @@ async function renderDedicationCardCanvas(
 
         const cardX = (W - cardW) / 2
         const cardY = windowCenterY - cardH / 2
+        headerCenterY = Math.max(minHeaderY, cardY - headingGap)
+        footerY = Math.min(maxFooterY, cardY + cardH + footerGap)
 
         drawCardSparkles(ctx, theme, ratio, W, H, cardX, cardY, cardW, cardH)
         drawCardSurface(ctx, theme, cardX, cardY, cardW, cardH, cardRadius)
@@ -198,7 +220,7 @@ async function renderDedicationCardCanvas(
             ctx.restore()
         }
     } else {
-        // ─── 1:1 Card Layout (classic horizontal player card, heading & link tucked close) ───
+        // ─── 1:1 Card Layout (classic horizontal player card, same header/footer gaps as 9:16) ───
         const cardMarginX = 92
         const cardW = W - cardMarginX * 2
         const cardPadX = 56
@@ -235,8 +257,6 @@ async function renderDedicationCardCanvas(
         const msgHeight = msgLines.length * msgLineHeight
 
         const cardH = cardPadTop + pillH + gapAfterHeader + playerH + gapAfterPlayer + msgHeight + cardPadBottom
-        const headingGap = 86
-        const footerGap = 68
         const cardX = (W - cardW) / 2
         const cardY = (H - cardH) / 2 + (headingGap - footerGap) / 2
         headerCenterY = Math.max(96, cardY - headingGap)
@@ -296,11 +316,10 @@ async function renderDedicationCardCanvas(
     }
 
     // ─── Top Brand Header (both formats) ───
-    const headerFontSize = ratio === '9:16' ? 116 : 96
     ctx.save()
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.font = `italic 600 ${headerFontSize}px "SourceSerif4", Georgia, serif`
+    ctx.font = headerFont
     ctx.fillStyle = theme.isNewsprint ? theme.fgDark : hexToRgba(theme.fg, 0.97)
     ctx.fillText('songs left for me', W / 2, headerCenterY)
     ctx.restore()
@@ -309,7 +328,7 @@ async function renderDedicationCardCanvas(
     ctx.save()
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.font = `700 ${ratio === '9:16' ? 46 : 40}px "BricolageGrotesque", system-ui, sans-serif`
+    ctx.font = footerFont
     ctx.fillStyle = theme.isNewsprint ? hexToRgba(theme.fgDark, 0.72) : hexToRgba(theme.fg, 0.88)
     ctx.fillText('songsleftfor.me', W / 2, footerY)
     ctx.restore()
