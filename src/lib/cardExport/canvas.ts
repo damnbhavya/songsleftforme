@@ -316,31 +316,6 @@ export function drawAlbumArt(
     }
 }
 
-export function drawSoundwave(
-    ctx: CanvasRenderingContext2D,
-    theme: ThemeColors,
-    startX: number,
-    centerY: number,
-    barHeights: number[],
-    barW: number,
-    barGap: number,
-    alpha: number
-) {
-    ctx.fillStyle = hexToRgba(theme.playerText, alpha)
-    for (let i = 0; i < barHeights.length; i++) {
-        const bh = barHeights[i]
-        roundRectPath(
-            ctx,
-            startX + i * (barW + barGap),
-            centerY - bh / 2,
-            barW,
-            bh,
-            theme.isNewsprint ? 0 : barW / 2
-        )
-        ctx.fill()
-    }
-}
-
 export function drawCardHeaderRow(
     ctx: CanvasRenderingContext2D,
     theme: ThemeColors,
@@ -351,14 +326,17 @@ export function drawCardHeaderRow(
     innerW: number,
     pillH: number
 ) {
+    ctx.save()
+    ctx.font = `600 38px "BricolageGrotesque", system-ui, sans-serif`
+    const dateW = ctx.measureText(dateStr).width
+
     const pillLabel = `To: ${recipientName || 'someone'}`
-    ctx.font = `700 36px "BricolageGrotesque", system-ui, sans-serif`
-    const maxPillW = innerW - 240
-    const pillPadX = 32
+    ctx.font = `700 42px "BricolageGrotesque", system-ui, sans-serif`
+    const maxPillW = innerW - dateW - 28
+    const pillPadX = 36
     const displayPillText = truncateText(ctx, pillLabel, maxPillW - pillPadX * 2)
     const pillW = Math.min(maxPillW, ctx.measureText(displayPillText).width + pillPadX * 2)
 
-    ctx.save()
     drawThemedBox(ctx, theme, x, y, pillW, pillH, theme.isNewsprint ? 0 : pillH / 2, theme.accent, 4, 2)
 
     ctx.fillStyle = theme.badgeText
@@ -366,7 +344,7 @@ export function drawCardHeaderRow(
     ctx.textAlign = 'left'
     ctx.fillText(displayPillText, x + pillPadX, y + pillH / 2 + 1)
 
-    ctx.font = `600 32px "BricolageGrotesque", system-ui, sans-serif`
+    ctx.font = `600 38px "BricolageGrotesque", system-ui, sans-serif`
     ctx.fillStyle = hexToRgba(theme.fgDark, 0.62)
     ctx.textAlign = 'right'
     ctx.fillText(dateStr, x + innerW, y + pillH / 2 + 1)

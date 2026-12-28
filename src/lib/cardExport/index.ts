@@ -9,7 +9,6 @@ import {
     drawCardHeaderRow,
     drawCardSparkles,
     drawCardSurface,
-    drawSoundwave,
     drawThemedBox,
     hexToRgba,
     loadBestCorsImage,
@@ -65,35 +64,23 @@ async function renderDedicationCardCanvas(
 
     drawBackground(ctx, theme, W, H)
 
-    // ─── Top Brand Header (both formats; 9:16 respects Instagram Story top safe zone) ───
-    const headerFontSize = ratio === '9:16' ? 116 : 96
-    const headerCenterY = ratio === '9:16' ? 292 : 138
-
-    ctx.save()
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.font = `italic 600 ${headerFontSize}px "SourceSerif4", Georgia, serif`
-    ctx.fillStyle = theme.isNewsprint ? theme.fgDark : hexToRgba(theme.fg, 0.97)
-    ctx.fillText('songs left for me', W / 2, headerCenterY)
-    ctx.restore()
-
-    // ─── Footer Link (both formats; 9:16 respects Instagram Story bottom safe zone) ───
-    const footerY = ratio === '9:16' ? H - 230 : H - 82
-
-    // Safe vertical window between top header and bottom footer
-    const windowTop = ratio === '9:16' ? 372 : 210
-    const windowBottom = footerY - (ratio === '9:16' ? 58 : 64)
-    const windowCenterY = (windowTop + windowBottom) / 2
+    let headerCenterY: number
+    let footerY: number
 
     if (ratio === '9:16') {
         // ─── 9:16 Instagram Story Layout (safe-zone padded, equal art padding on top/left/right) ───
+        headerCenterY = 292
+        footerY = H - 230
+        const windowTop = 372
+        const windowBottom = footerY - 58
+        const windowCenterY = (windowTop + windowBottom) / 2
         const maxCardH = windowBottom - windowTop
         const cardPadX = 48
         const cardPadTop = 46
         const cardPadBottom = 44
         const cardRadius = theme.isNewsprint ? 0 : 48
 
-        const pillH = 68
+        const pillH = 78
         const gapAfterHeader = 32
 
         const msgFontSize = 39
@@ -101,14 +88,13 @@ async function renderDedicationCardCanvas(
         ctx.font = `500 ${msgFontSize}px "BricolageGrotesque", system-ui, sans-serif`
 
         const songBoxPad = 34
-        const songBoxPadBottom = 32
+        const songBoxPadBottom = 34
         const songBoxRadius = theme.isNewsprint ? 0 : 34
         const artRadius = theme.isNewsprint ? 0 : 22
 
         const gapAfterArt = 28
-        const titleBlockH = 52
-        const artistBlockH = 38
-        const waveBlockH = 36
+        const titleBlockH = 62
+        const artistBlockH = 44
 
         const candidateWidths = [800, 760, 720, 680, 640]
         let cardW = candidateWidths[candidateWidths.length - 1]
@@ -129,7 +115,6 @@ async function renderDedicationCardCanvas(
                 gapAfterArt +
                 titleBlockH +
                 artistBlockH +
-                waveBlockH +
                 songBoxPadBottom
             const testGapAfterSong = testMsgLines.length > 0 ? 32 : 0
             const testCardH =
@@ -178,21 +163,14 @@ async function renderDedicationCardCanvas(
         ctx.textAlign = 'center'
         ctx.textBaseline = 'top'
 
-        ctx.font = `700 44px "BricolageGrotesque", system-ui, sans-serif`
+        ctx.font = `700 52px "BricolageGrotesque", system-ui, sans-serif`
         ctx.fillStyle = theme.playerText
         ctx.fillText(truncateText(ctx, data.trackName || 'Untitled track', songTextMaxW), W / 2, cursorY)
         cursorY += titleBlockH
 
-        ctx.font = `500 31px "BricolageGrotesque", system-ui, sans-serif`
+        ctx.font = `500 38px "BricolageGrotesque", system-ui, sans-serif`
         ctx.fillStyle = hexToRgba(theme.playerText, 0.74)
         ctx.fillText(truncateText(ctx, data.artistName || 'Spotify track', songTextMaxW), W / 2, cursorY)
-        cursorY += artistBlockH
-
-        const barHeights = [14, 28, 18, 34, 22, 30, 14]
-        const barW = 7
-        const barGap = 8
-        const totalWaveW = barHeights.length * barW + (barHeights.length - 1) * barGap
-        drawSoundwave(ctx, theme, (W - totalWaveW) / 2, cursorY + waveBlockH / 2 + 2, barHeights, barW, barGap, 0.82)
         ctx.restore()
 
         if (msgLines.length > 0) {
@@ -208,7 +186,7 @@ async function renderDedicationCardCanvas(
             ctx.restore()
         }
     } else {
-        // ─── 1:1 Card Layout (classic horizontal player card) ───
+        // ─── 1:1 Card Layout (classic horizontal player card, heading & link tucked close) ───
         const cardMarginX = 92
         const cardW = W - cardMarginX * 2
         const cardPadX = 56
@@ -217,10 +195,10 @@ async function renderDedicationCardCanvas(
         const innerW = cardW - cardPadX * 2
         const cardRadius = theme.isNewsprint ? 0 : 48
 
-        const pillH = 68
+        const pillH = 78
         const gapAfterHeader = 36
 
-        const playerH = 184
+        const playerH = 192
         const playerPad = 24
         const playerRadius = theme.isNewsprint ? 0 : 30
         const artSize = playerH - playerPad * 2
@@ -234,8 +212,12 @@ async function renderDedicationCardCanvas(
         const msgHeight = msgLines.length * msgLineHeight
 
         const cardH = cardPadTop + pillH + gapAfterHeader + playerH + gapAfterPlayer + msgHeight + cardPadBottom
+        const headingGap = 86
+        const footerGap = 68
         const cardX = (W - cardW) / 2
-        const cardY = windowCenterY - cardH / 2
+        const cardY = (H - cardH) / 2 + (headingGap - footerGap) / 2
+        headerCenterY = Math.max(96, cardY - headingGap)
+        footerY = Math.min(H - 64, cardY + cardH + footerGap)
 
         drawCardSparkles(ctx, theme, ratio, W, H, cardX, cardY, cardW, cardH)
         drawCardSurface(ctx, theme, cardX, cardY, cardW, cardH, cardRadius)
@@ -254,24 +236,21 @@ async function renderDedicationCardCanvas(
         const artY = playerY + playerPad
         drawAlbumArt(ctx, theme, albumImg, artX, artY, artSize, artRadius, 0.44, 2)
 
-        const textX = artX + artSize + 28
-        const waveW = 58
-        const textMaxW = playerX + innerW - playerPad - waveW - 22 - textX
+        const textX = artX + artSize + 30
+        const textMaxW = playerX + innerW - playerPad - textX
         const centerY = playerY + playerH / 2
 
         ctx.save()
         ctx.textAlign = 'left'
         ctx.textBaseline = 'alphabetic'
 
-        ctx.font = `700 36px "BricolageGrotesque", system-ui, sans-serif`
+        ctx.font = `700 44px "BricolageGrotesque", system-ui, sans-serif`
         ctx.fillStyle = theme.playerText
-        ctx.fillText(truncateText(ctx, data.trackName || 'Untitled track', textMaxW), textX, centerY - 6)
+        ctx.fillText(truncateText(ctx, data.trackName || 'Untitled track', textMaxW), textX, centerY - 4)
 
-        ctx.font = `500 27px "BricolageGrotesque", system-ui, sans-serif`
+        ctx.font = `500 34px "BricolageGrotesque", system-ui, sans-serif`
         ctx.fillStyle = hexToRgba(theme.playerText, 0.72)
-        ctx.fillText(truncateText(ctx, data.artistName || 'Spotify track', textMaxW), textX, centerY + 32)
-
-        drawSoundwave(ctx, theme, playerX + innerW - playerPad - waveW, centerY, [20, 40, 28, 48, 22], 7, 6, 0.78)
+        ctx.fillText(truncateText(ctx, data.artistName || 'Spotify track', textMaxW), textX, centerY + 38)
         ctx.restore()
 
         if (msgLines.length > 0) {
@@ -287,6 +266,16 @@ async function renderDedicationCardCanvas(
             ctx.restore()
         }
     }
+
+    // ─── Top Brand Header (both formats) ───
+    const headerFontSize = ratio === '9:16' ? 116 : 96
+    ctx.save()
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.font = `italic 600 ${headerFontSize}px "SourceSerif4", Georgia, serif`
+    ctx.fillStyle = theme.isNewsprint ? theme.fgDark : hexToRgba(theme.fg, 0.97)
+    ctx.fillText('songs left for me', W / 2, headerCenterY)
+    ctx.restore()
 
     // ─── Bottom Website Link (both formats) ───
     ctx.save()
