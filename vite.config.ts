@@ -5,12 +5,22 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   build: {
-    rollupOptions: {
+    rolldownOptions: {
       output: {
         // keep react + supabase in their own chunks for better caching
-        manualChunks: {
-          react: ['react', 'react-dom', 'react-router-dom'],
-          supabase: ['@supabase/supabase-js'],
+        codeSplitting: {
+          groups: [
+            {
+              name: 'react',
+              test: /node_modules[/\\](?:react|react-dom|react-router|react-router-dom|scheduler)[/\\]/,
+              priority: 20,
+            },
+            {
+              name: 'supabase',
+              test: /node_modules[/\\]@supabase[/\\]/,
+              priority: 20,
+            },
+          ],
         },
       },
     },
