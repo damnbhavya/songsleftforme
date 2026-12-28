@@ -9,6 +9,15 @@ import { FeedSkeleton } from '../components/Skeletons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { Search01Icon, ArrowRight02Icon } from '@hugeicons/core-free-icons'
 
+const TOAST_MAP: Record<string, { message: string; type: 'success' | 'error' | 'info' }> = {
+    removed: { message: 'submission removed from the page.', type: 'info' },
+    approved: { message: '✓ submission approved and live!', type: 'success' },
+    rejected: { message: 'submission removed.', type: 'info' },
+    error: { message: 'something went wrong. check Supabase logs.', type: 'error' },
+    invalid: { message: 'invalid link.', type: 'error' },
+    unauthorized: { message: 'unauthorized.', type: 'error' },
+}
+
 export default function Home() {
     const location = useLocation()
     const [submissions, setSubmissions] = useState<Submission[]>([])
@@ -16,31 +25,20 @@ export default function Home() {
     const [searchQuery, setSearchQuery] = useState('')
     const [isLoading, setIsLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
-    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null)
+    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(() => {
+        const action = new URLSearchParams(location.search).get('action')
+        return action ? (TOAST_MAP[action] ?? null) : null
+    })
 
-    // show toast when redirected back from email moderation link
+    // clean up moderation query param and auto-dismiss toast
     useEffect(() => {
-        const params = new URLSearchParams(location.search)
-        const action = params.get('action')
-        if (!action) return
-
-        const toastMap: Record<string, { message: string; type: 'success' | 'error' | 'info' }> = {
-            removed: { message: 'submission removed from the page.', type: 'info' },
-            approved: { message: '✓ submission approved and live!', type: 'success' },
-            rejected: { message: 'submission removed.', type: 'info' },
-            error: { message: 'something went wrong. check Supabase logs.', type: 'error' },
-            invalid: { message: 'invalid link.', type: 'error' },
-            unauthorized: { message: 'unauthorized.', type: 'error' },
-        }
-
-        const t = toastMap[action]
-        if (t) {
-            setToast(t)
-            // clean up the URL without reloading
+        if (!toast) return
+        if (window.location.search) {
             window.history.replaceState({}, '', '/')
-            setTimeout(() => setToast(null), 4000)
         }
-    }, [location.search])
+        const timer = setTimeout(() => setToast(null), 4000)
+        return () => clearTimeout(timer)
+    }, [toast])
 
 
     useEffect(() => {

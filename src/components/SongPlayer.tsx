@@ -80,15 +80,15 @@ export default function SongPlayer({
     const parsedFallback = parseSongTitle(songTitle)
 
     const [fetchedMeta, setFetchedMeta] = useState<SpotifyTrack | null>(null)
-    const [imageError, setImageError] = useState(false)
+    const [failedArtUrl, setFailedArtUrl] = useState<string | null>(null)
     const [loadedArt, setLoadedArt] = useState<string | null>(null)
     const [isVisible, setIsVisible] = useState(false)
 
     // Audio playback state
     const [isPlaying, setIsPlaying] = useState(false)
     const [isLoadingPreview, setIsLoadingPreview] = useState(false)
-    const [noPreview, setNoPreview] = useState(false)
-    const [activePreviewUrl, setActivePreviewUrl] = useState<string | null>(propPreviewUrl || null)
+    const [resolvedPreviewUrl, setResolvedPreviewUrl] = useState<string | null>(null)
+    const [failedPreview, setFailedPreview] = useState(false)
     const [progress, setProgress] = useState(0)
     const [currentTime, setCurrentTime] = useState(0)
     const [duration, setDuration] = useState(30)
@@ -98,14 +98,6 @@ export default function SongPlayer({
     const controllerRef = useRef<{ pause: () => void } | null>(null)
     const retriedRefreshRef = useRef(false)
 
-    // Keep synced when propPreviewUrl arrives (e.g., on Create page background lookup)
-    useEffect(() => {
-        if (propPreviewUrl) {
-            setActivePreviewUrl(propPreviewUrl)
-            setNoPreview(false)
-        }
-    }, [propPreviewUrl])
-
     // Resolve best available metadata synchronously from DB -> Home batch -> cache -> fetched -> fallback
     const cachedMeta = trackId ? getCachedSpotifyMeta(trackId) : null
     const bestMeta = prefetchedMeta || fetchedMeta || cachedMeta
@@ -114,15 +106,20 @@ export default function SongPlayer({
         propTrackName || bestMeta?.name || parsedFallback.trackName || 'Untitled track'
     const displayArtist =
         propArtistName || bestMeta?.artists || parsedFallback.artistName || 'Spotify track'
-    const displayArt = imageError
-        ? ''
-        : propAlbumArt || bestMeta?.albumImage || ''
+    const candidateArt = propAlbumArt || bestMeta?.albumImage || ''
+    const displayArt = candidateArt && failedArtUrl !== candidateArt ? candidateArt : ''
     const spotifyHref = getSafeSpotifyHref(bestMeta?.url || spotifyUrl)
 
-    // Reset imageError if the artwork URL changes
-    useEffect(() => {
-        setImageError(false)
-    }, [propAlbumArt, bestMeta?.albumImage])
+    // Derive active preview URL without syncing effects
+    const cachedItunes = displayTitle
+        ? getCachedItunesPreview(
+            normalizePreviewKey(displayTitle, displayArtist === 'Spotify track' ? '' : displayArtist)
+        )
+        : undefined
+    const activePreviewUrl =
+        resolvedPreviewUrl || propPreviewUrl || bestMeta?.previewUrl || cachedItunes?.previewUrl || null
+    const noPreview =
+        !activePreviewUrl && (failedPreview || (cachedItunes !== undefined && !cachedItunes.previewUrl))
 
     // Lazy-observe card visibility so uncached legacy cards only fetch metadata near viewport
     useEffect(() => {
@@ -181,26 +178,6 @@ export default function SongPlayer({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isVisible, trackId, propTrackName, propAlbumArt, prefetchedMeta, spotifyUrl])
 
-    // Check if preview URL is already known in cache without making a network request
-    useEffect(() => {
-        if (activePreviewUrl || !displayTitle) return
-        const spPreview = propPreviewUrl || bestMeta?.previewUrl
-        if (spPreview) {
-            setActivePreviewUrl(spPreview)
-            return
-        }
-        const key = normalizePreviewKey(displayTitle, displayArtist === 'Spotify track' ? '' : displayArtist)
-        const cachedItunes = getCachedItunesPreview(key)
-        if (cachedItunes !== undefined) {
-            if (cachedItunes.previewUrl) {
-                setActivePreviewUrl(cachedItunes.previewUrl)
-                setNoPreview(false)
-            } else {
-                setNoPreview(true)
-            }
-        }
-    }, [activePreviewUrl, propPreviewUrl, bestMeta?.previewUrl, displayTitle, displayArtist])
-
     const pauseAudio = useCallback(() => {
         if (audioRef.current) {
             audioRef.current.pause()
@@ -209,7 +186,7 @@ export default function SongPlayer({
         if (controllerRef.current) {
             notifyPlaybackStopped(controllerRef.current)
         }
-    }, [])
+    }, [setIsPlaying])
 
     // Create stable controller object for global single-playback
     useEffect(() => {
@@ -226,7 +203,7 @@ export default function SongPlayer({
     }, [pauseAudio])
 
     // Update OS/browser media session when playing
-    const updateMediaSession = useCallback(() => {
+    const updateMediaSession = () => {
         if (!('mediaSession' in navigator)) return
         try {
             navigator.mediaSession.metadata = new MediaMetadata({
@@ -252,80 +229,77 @@ export default function SongPlayer({
         } catch {
             // ignore unsupported MediaSession errors
         }
-    }, [displayTitle, displayArtist, displayArt, pauseAudio])
+    }
 
-    const startPlayback = useCallback(
-        async (urlToPlay: string, allowRefresh: boolean) => {
-            if (!controllerRef.current) return
+    const startPlayback = async (urlToPlay: string, allowRefresh: boolean): Promise<void> => {
+        if (!controllerRef.current) return
 
-            // Clean up any previous audio instance if URL changed
-            if (audioRef.current && audioRef.current.src !== urlToPlay) {
-                audioRef.current.pause()
-                audioRef.current.src = ''
-                audioRef.current = null
-            }
+        // Clean up any previous audio instance if URL changed
+        if (audioRef.current && audioRef.current.src !== urlToPlay) {
+            audioRef.current.pause()
+            audioRef.current.src = ''
+            audioRef.current = null
+        }
 
-            if (!audioRef.current) {
-                const audio = new Audio(urlToPlay)
-                audio.preload = 'auto'
-                audio.volume = 0.6
+        if (!audioRef.current) {
+            const audio = new Audio(urlToPlay)
+            audio.preload = 'auto'
+            audio.volume = 0.6
 
-                audio.addEventListener('loadedmetadata', () => {
-                    if (Number.isFinite(audio.duration) && audio.duration > 0) {
-                        setDuration(audio.duration)
-                    }
-                })
-
-                audio.addEventListener('timeupdate', () => {
-                    const dur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 30
-                    setCurrentTime(audio.currentTime)
-                    setDuration(dur)
-                    setProgress(Math.min(100, (audio.currentTime / dur) * 100))
-                })
-
-                audio.addEventListener('ended', () => {
-                    setIsPlaying(false)
-                    setCurrentTime(0)
-                    setProgress(0)
-                    if (controllerRef.current) {
-                        notifyPlaybackStopped(controllerRef.current)
-                    }
-                })
-
-                audioRef.current = audio
-            }
-
-            try {
-                notifyPlaybackStarted(controllerRef.current)
-                await audioRef.current.play()
-                setIsPlaying(true)
-                setNoPreview(false)
-                updateMediaSession()
-            } catch {
-                // Retry once with a fresh iTunes lookup in case a cached URL expired
-                if (allowRefresh && !retriedRefreshRef.current) {
-                    retriedRefreshRef.current = true
-                    setIsLoadingPreview(true)
-                    const fresh = await fetchItunesPreview(
-                        displayTitle,
-                        displayArtist === 'Spotify track' ? '' : displayArtist,
-                        { forceRefresh: true }
-                    )
-                    setIsLoadingPreview(false)
-                    if (fresh.previewUrl && fresh.previewUrl !== urlToPlay) {
-                        setActivePreviewUrl(fresh.previewUrl)
-                        onPreviewResolved?.(fresh.previewUrl, fresh.albumArt)
-                        await startPlayback(fresh.previewUrl, false)
-                        return
-                    }
+            audio.addEventListener('loadedmetadata', () => {
+                if (Number.isFinite(audio.duration) && audio.duration > 0) {
+                    setDuration(audio.duration)
                 }
+            })
+
+            audio.addEventListener('timeupdate', () => {
+                const dur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 30
+                setCurrentTime(audio.currentTime)
+                setDuration(dur)
+                setProgress(Math.min(100, (audio.currentTime / dur) * 100))
+            })
+
+            audio.addEventListener('ended', () => {
                 setIsPlaying(false)
-                setNoPreview(true)
-                notifyPlaybackStopped(controllerRef.current)
+                setCurrentTime(0)
+                setProgress(0)
+                if (controllerRef.current) {
+                    notifyPlaybackStopped(controllerRef.current)
+                }
+            })
+
+            audioRef.current = audio
+        }
+
+        try {
+            notifyPlaybackStarted(controllerRef.current)
+            await audioRef.current.play()
+            setIsPlaying(true)
+            setFailedPreview(false)
+            updateMediaSession()
+        } catch {
+            // Retry once with a fresh iTunes lookup in case a cached URL expired
+            if (allowRefresh && !retriedRefreshRef.current) {
+                retriedRefreshRef.current = true
+                setIsLoadingPreview(true)
+                const fresh = await fetchItunesPreview(
+                    displayTitle,
+                    displayArtist === 'Spotify track' ? '' : displayArtist,
+                    { forceRefresh: true }
+                )
+                setIsLoadingPreview(false)
+                if (fresh.previewUrl && fresh.previewUrl !== urlToPlay) {
+                    setResolvedPreviewUrl(fresh.previewUrl)
+                    onPreviewResolved?.(fresh.previewUrl, fresh.albumArt)
+                    await startPlayback(fresh.previewUrl, false)
+                    return
+                }
             }
-        },
-        [displayTitle, displayArtist, onPreviewResolved, updateMediaSession]
-    )
+            setIsPlaying(false)
+            setFailedPreview(true)
+            notifyPlaybackStopped(controllerRef.current)
+        }
+    }
 
     const handleTogglePlay = async (e: React.MouseEvent) => {
         e.preventDefault()
@@ -361,12 +335,12 @@ export default function SongPlayer({
         setIsLoadingPreview(false)
 
         if (!itunes.previewUrl) {
-            setNoPreview(true)
+            setFailedPreview(true)
             onPreviewResolved?.(null, itunes.albumArt)
             return
         }
 
-        setActivePreviewUrl(itunes.previewUrl)
+        setResolvedPreviewUrl(itunes.previewUrl)
         onPreviewResolved?.(itunes.previewUrl, itunes.albumArt)
         await startPlayback(itunes.previewUrl, false)
     }
@@ -407,7 +381,7 @@ export default function SongPlayer({
                         loading="lazy"
                         decoding="async"
                         onLoad={() => setLoadedArt(displayArt)}
-                        onError={() => setImageError(true)}
+                        onError={() => setFailedArtUrl(displayArt)}
                     />
                 ) : (
                     <div className="w-full h-full flex items-center justify-center opacity-50">
