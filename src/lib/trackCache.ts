@@ -21,7 +21,7 @@ interface CacheEntry<T> {
 }
 
 const SPOTIFY_PREFIX = 'slfm:sp:'
-const ITUNES_PREFIX = 'slfm:it2:'
+const ITUNES_PREFIX = 'slfm:it3:'
 
 const SPOTIFY_TTL_MS = 30 * 24 * 60 * 60 * 1000 // 30 days
 const ITUNES_FOUND_TTL_MS = 7 * 24 * 60 * 60 * 1000 // 7 days

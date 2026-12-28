@@ -71,7 +71,6 @@ function SongPlayer({
     const displayArtist = resolved.artistName
     const displayArt = resolved.albumArt && failedArtUrl !== resolved.albumArt ? resolved.albumArt : ''
     const spotifyHref = getSafeSpotifyHref(resolved.meta?.url || spotifyUrl)
-    const isUnresolved = !propTrackName && !resolved.meta && !resolved.parsed.trackName
 
     const {
         isPlaying,
@@ -87,8 +86,6 @@ function SongPlayer({
         displayTitle,
         displayArtist,
         displayArt,
-        isVisible,
-        isUnresolved,
         propPreviewUrl,
         spotifyPreviewUrl: resolved.meta?.previewUrl,
         onPreviewResolved,
@@ -166,6 +163,8 @@ function SongPlayer({
         parsedArtistName,
         spotifyUrl,
     ])
+
+    const isUnresolved = !propTrackName && !resolved.meta && !resolved.parsed.trackName
 
     return (
         <div

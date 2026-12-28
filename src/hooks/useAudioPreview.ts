@@ -26,8 +26,6 @@ interface UseAudioPreviewOptions {
     displayTitle: string
     displayArtist: string
     displayArt: string
-    isVisible: boolean
-    isUnresolved: boolean
     propPreviewUrl?: string | null
     spotifyPreviewUrl?: string | null
     onPreviewResolved?: (previewUrl: string | null, albumArt: string | null) => void
@@ -41,8 +39,6 @@ export function useAudioPreview({
     displayTitle,
     displayArtist,
     displayArt,
-    isVisible,
-    isUnresolved,
     propPreviewUrl,
     spotifyPreviewUrl,
     onPreviewResolved,
@@ -69,28 +65,6 @@ export function useAudioPreview({
         resolvedPreviewUrl || propPreviewUrl || spotifyPreviewUrl || cachedItunes?.previewUrl || null
     const noPreview =
         !activePreviewUrl && (failedPreview || (cachedItunes !== undefined && !cachedItunes.previewUrl))
-
-    // Prefetch preview URL once a card nears the viewport so tapping Play on mobile
-    // can call audio.play() synchronously inside the user gesture (avoiding NotAllowedError).
-    useEffect(() => {
-        if (!isVisible || isUnresolved || activePreviewUrl || noPreview || !displayTitle) return
-
-        let cancelled = false
-        fetchItunesPreview(displayTitle, artistQuery).then((itunes) => {
-            if (cancelled) return
-            if (itunes.previewUrl) {
-                setResolvedPreviewUrl(itunes.previewUrl)
-                onPreviewResolved?.(itunes.previewUrl, itunes.albumArt)
-            } else {
-                setFailedPreview(true)
-                onPreviewResolved?.(null, itunes.albumArt)
-            }
-        })
-
-        return () => {
-            cancelled = true
-        }
-    }, [isVisible, isUnresolved, activePreviewUrl, noPreview, displayTitle, artistQuery, onPreviewResolved])
 
     const pauseAudio = useCallback(() => {
         if (audioRef.current) {

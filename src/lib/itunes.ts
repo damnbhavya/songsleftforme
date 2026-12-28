@@ -27,7 +27,7 @@ function normalizeForMatch(value: string): string {
         .normalize('NFKD')
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase()
-        .replace(/[^a-z0-9\s]/g, ' ')
+        .replace(/[^\p{L}\p{N}\s]/gu, ' ')
         .replace(/\s+/g, ' ')
         .trim()
 }
@@ -107,6 +107,11 @@ function scoreCandidate(
     return titleScore + artistScore + (candidate.previewUrl ? 15 : 0)
 }
 
+type StorefrontResult =
+    | { status: 'hit'; match: CachedItunesPreview }
+    | { status: 'miss' }
+    | { status: 'error'; rateLimited: boolean }
+
 async function queryStorefront(
     term: string,
     country: string,
@@ -114,14 +119,16 @@ async function queryStorefront(
     wantedCleanTitle: string,
     wantedArtists: string[],
     signal: AbortSignal
-): Promise<CachedItunesPreview | null> {
+): Promise<StorefrontResult> {
     const encoded = encodeURIComponent(term.trim())
     const response = await fetch(
         `https://itunes.apple.com/search?term=${encoded}&media=music&entity=song&country=${country}&limit=${SEARCH_LIMIT}`,
         { signal }
     )
 
-    if (!response.ok) return null
+    if (!response.ok) {
+        return { status: 'error', rateLimited: response.status === 429 || response.status === 403 }
+    }
 
     const data = await response.json()
     const results: ItunesTrackResult[] = Array.isArray(data?.results) ? data.results : []
@@ -137,11 +144,14 @@ async function queryStorefront(
         }
     }
 
-    if (!best) return null
+    if (!best) return { status: 'miss' }
 
     return {
-        previewUrl: best.previewUrl || null,
-        albumArt: toHighResArt(best.artworkUrl100),
+        status: 'hit',
+        match: {
+            previewUrl: best.previewUrl || null,
+            albumArt: toHighResArt(best.artworkUrl100),
+        },
     }
 }
 
@@ -188,10 +198,13 @@ export async function fetchItunesPreview(
                 : [rawTerm]
 
             let fallbackArt: string | null = null
+            let hadError = false
+            let rateLimited = false
 
             for (const term of terms) {
+                if (rateLimited) break
                 for (const country of STOREFRONTS) {
-                    const match = await queryStorefront(
+                    const result = await queryStorefront(
                         term,
                         country,
                         wantedRawTitle,
@@ -199,12 +212,20 @@ export async function fetchItunesPreview(
                         wantedArtists,
                         controller.signal
                     )
-                    if (!match) continue
-                    if (match.albumArt && !fallbackArt) fallbackArt = match.albumArt
-                    if (match.previewUrl) {
+                    if (result.status === 'error') {
+                        hadError = true
+                        if (result.rateLimited) {
+                            rateLimited = true
+                            break
+                        }
+                        continue
+                    }
+                    if (result.status === 'miss') continue
+                    if (result.match.albumArt && !fallbackArt) fallbackArt = result.match.albumArt
+                    if (result.match.previewUrl) {
                         const found: CachedItunesPreview = {
-                            previewUrl: match.previewUrl,
-                            albumArt: match.albumArt || fallbackArt,
+                            previewUrl: result.match.previewUrl,
+                            albumArt: result.match.albumArt || fallbackArt,
                         }
                         setCachedItunesPreview(key, found)
                         return found
@@ -213,7 +234,10 @@ export async function fetchItunesPreview(
             }
 
             const empty: CachedItunesPreview = { previewUrl: null, albumArt: fallbackArt }
-            setCachedItunesPreview(key, empty)
+            // Never cache a miss if any storefront request errored or was rate-limited
+            if (!hadError) {
+                setCachedItunesPreview(key, empty)
+            }
             return empty
         } catch {
             // Do not cache transient network/abort errors so retry works later
