@@ -10,10 +10,13 @@ const GAP = 32
 interface MasonryGridProps {
     items: Submission[]
     trackMetaMap: Map<string, SpotifyTrack>
+    highlightNewest?: boolean
+    onHighlightDone?: () => void
 }
 
-export default function MasonryGrid({ items, trackMetaMap }: MasonryGridProps) {
+export default function MasonryGrid({ items, trackMetaMap, highlightNewest = false, onHighlightDone }: MasonryGridProps) {
     const [cols, setCols] = useState(3)
+    const [visibleIds, setVisibleIds] = useState<Set<string>>(() => new Set())
     const containerRef = useRef<HTMLDivElement>(null)
 
     // responsive column count
@@ -84,21 +87,33 @@ export default function MasonryGrid({ items, trackMetaMap }: MasonryGridProps) {
 
         const observer = new IntersectionObserver(
             (entries) => {
+                const newlyVisible: string[] = []
                 entries.forEach((entry) => {
                     if (entry.isIntersecting) {
-                        entry.target.classList.add('visible')
+                        const id = (entry.target as HTMLElement).dataset.cardId
+                        if (id) newlyVisible.push(id)
                         observer.unobserve(entry.target)
                     }
                 })
+                if (newlyVisible.length > 0) {
+                    setVisibleIds((prev) => {
+                        const next = new Set(prev)
+                        newlyVisible.forEach((id) => next.add(id))
+                        return next
+                    })
+                }
             },
             { rootMargin: '0px 0px 80px 0px' }
         )
         Array.from(container.children)
-            .filter((card) => !card.classList.contains('visible'))
+            .filter((card) => {
+                const id = (card as HTMLElement).dataset.cardId
+                return !id || !visibleIds.has(id)
+            })
             .forEach((card) => observer.observe(card))
 
         return () => observer.disconnect()
-    }, [items])
+    }, [items, visibleIds])
 
     const getPrefetchedMeta = (spotifyUrl: string) => {
         const id = extractSpotifyTrackId(spotifyUrl)
@@ -107,18 +122,26 @@ export default function MasonryGrid({ items, trackMetaMap }: MasonryGridProps) {
 
     return (
         <div ref={containerRef} style={{ position: 'relative' }}>
-            {items.map((submission, i) => (
-                <div
-                    key={submission.id}
-                    className="card-reveal"
-                    style={{ transitionDelay: `${(i % cols) * 60}ms` }}
-                >
-                    <DedicationCard
-                        submission={submission}
-                        prefetchedMeta={getPrefetchedMeta(submission.spotify_url)}
-                    />
-                </div>
-            ))}
+            {items.map((submission, i) => {
+                const isHighlighted = highlightNewest && i === 0
+                const isVisible = visibleIds.has(submission.id)
+                return (
+                    <div
+                        key={submission.id}
+                        data-card-id={submission.id}
+                        className={`card-reveal${isVisible ? ' visible' : ''}${isHighlighted ? ' card-new-pop' : ''}`}
+                        style={{ transitionDelay: `${(i % cols) * 60}ms` }}
+                        onAnimationEnd={isHighlighted ? (e) => {
+                            if (e.animationName === 'newCardPop') onHighlightDone?.()
+                        } : undefined}
+                    >
+                        <DedicationCard
+                            submission={submission}
+                            prefetchedMeta={getPrefetchedMeta(submission.spotify_url)}
+                        />
+                    </div>
+                )
+            })}
         </div>
     )
 }

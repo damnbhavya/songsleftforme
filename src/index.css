@@ -598,14 +598,27 @@ input:focus-visible {
 @keyframes navLeave { to { opacity: 0; transform: scale(0.6); } }
 
 /* ─── Success wall -> Home push transition ─── */
+/* single continuous curve: slow drift while typing, silky acceleration into home */
+:root {
+  --wall-duration: 4.2s;
+  --wall-ease: cubic-bezier(0.99, 0, 0.55, 1);
+  --new-card-delay: 2.9s;
+}
+@media (max-width: 639px) {
+  :root {
+    --wall-duration: 3.6s;
+    --wall-ease: cubic-bezier(0.88, 0.04, 0.42, 1);
+    --new-card-delay: 2.1s;
+  }
+}
 .wall-exit-up {
   will-change: transform;
-  animation: wallSlideUp 0.85s cubic-bezier(0.76, 0, 0.24, 1) forwards;
+  animation: wallSlideUp var(--wall-duration) var(--wall-ease) forwards;
 }
 .wall-home-enter {
   will-change: transform;
   background-color: var(--color-bg);
-  animation: wallHomeUp 0.85s cubic-bezier(0.76, 0, 0.24, 1) both;
+  animation: wallHomeUp var(--wall-duration) var(--wall-ease) both;
 }
 @keyframes wallSlideUp {
   from { transform: translate3d(0, 0, 0); }
@@ -616,9 +629,43 @@ input:focus-visible {
   to { transform: translate3d(0, 0, 0); }
 }
 
+/* ─── Newly added dedication subtle pop/blink ─── */
+.card-new-pop > div {
+  transform-origin: center;
+  animation: newCardPop 1.3s cubic-bezier(0.22, 1, 0.36, 1) var(--new-card-delay) none;
+}
+@keyframes newCardPop {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 4px 20px var(--color-card-shadow);
+  }
+  24% {
+    transform: scale(1.035);
+    box-shadow:
+      0 0 0 4px color-mix(in srgb, var(--color-fg) 42%, transparent),
+      0 12px 36px rgba(0, 0, 0, 0.18);
+  }
+  52% {
+    transform: scale(0.995);
+    box-shadow:
+      0 0 0 2px color-mix(in srgb, var(--color-fg) 20%, transparent),
+      0 6px 24px rgba(0, 0, 0, 0.12);
+  }
+  76% {
+    transform: scale(1.012);
+    box-shadow:
+      0 0 0 3px color-mix(in srgb, var(--color-fg) 16%, transparent),
+      0 8px 28px rgba(0, 0, 0, 0.14);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 4px 20px var(--color-card-shadow);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .modal-closing, .modal-closing > div, .nav-leave { animation-duration: 0.01ms !important; }
-  .wall-exit-up, .wall-home-enter { animation-duration: 0.01ms !important; }
+  .wall-exit-up, .wall-home-enter, .card-new-pop > div { animation: none; }
 }
 
 /* ─── About: typewriter ─── */

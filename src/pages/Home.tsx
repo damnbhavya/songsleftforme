@@ -1,5 +1,5 @@
 import { PAGE_X, CTA } from '../lib/ui.ts'
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useCallback } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { supabase, type Submission } from '../lib/supabase'
 import { extractSpotifyTrackId, getTracksByIds, type SpotifyTrack } from '../lib/spotify'
@@ -25,10 +25,23 @@ export default function Home() {
     const [searchQuery, setSearchQuery] = useState('')
     const [isLoading, setIsLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
+    const [highlightNewest, setHighlightNewest] = useState(
+        () => Boolean((location.state as { highlightNewest?: boolean } | null)?.highlightNewest)
+    )
     const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(() => {
         const action = new URLSearchParams(location.search).get('action')
         return action ? (TOAST_MAP[action] ?? null) : null
     })
+
+    const handleHighlightDone = useCallback(() => {
+        setHighlightNewest(false)
+    }, [])
+
+    // clear router state once consumed so a manual refresh won't replay the pop
+    useEffect(() => {
+        if (!highlightNewest) return
+        window.history.replaceState({}, '', window.location.pathname + window.location.search)
+    }, [highlightNewest])
 
     // clean up moderation query param and auto-dismiss toast
     useEffect(() => {
@@ -169,7 +182,12 @@ export default function Home() {
                             {filteredSubmissions.length.toLocaleString()} song{filteredSubmissions.length !== 1 ? 's' : ''} shared{searchQuery ? ` matching "${searchQuery}"` : ''}
                         </p>
 
-                        <MasonryGrid items={filteredSubmissions} trackMetaMap={trackMetaMap} />
+                        <MasonryGrid
+                            items={filteredSubmissions}
+                            trackMetaMap={trackMetaMap}
+                            highlightNewest={highlightNewest && !searchQuery.trim()}
+                            onHighlightDone={handleHighlightDone}
+                        />
                     </>
                 )}
             </section>

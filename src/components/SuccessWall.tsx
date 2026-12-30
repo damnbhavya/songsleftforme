@@ -1,48 +1,58 @@
 import { useEffect } from 'react'
-import { PAGE_X, TITLE } from '../lib/ui'
+import { PAGE_X } from '../lib/ui'
 import { SparkleHover } from './TwinklingSparkles'
 import TypeText from './TypeText'
 
-const LINES = ['your song is', 'on the wall.']
+// mobile: "your song" / "is on" / "the wall." (3 bold lines centered)
+// sm+:    "your song is" / "on the wall." (2 lines at top)
 const STEP = 0.045
-const START_LINE_1 = 0.2
-const START_LINE_2 = START_LINE_1 + LINES[0].length * STEP
-// typing finishes at ~1.28s; pause ~1.5s before pushing up into home
-const HOLD_MS = 2800
+const START_1 = 0.15
+const START_2 = START_1 + 'your song'.length * STEP
+const START_3 = START_2 + ' is'.length * STEP
+const START_4 = START_3 + 'on '.length * STEP
 
 interface SuccessWallProps {
-    exiting: boolean
-    onStartExit: () => void
     onExited: () => void
 }
 
-export default function SuccessWall({ exiting, onStartExit, onExited }: SuccessWallProps) {
+export default function SuccessWall({ onExited }: SuccessWallProps) {
+    // Reduced-motion users skip the sliding animation, so dismiss after reading
     useEffect(() => {
-        const timer = window.setTimeout(onStartExit, HOLD_MS)
+        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+        const timer = window.setTimeout(onExited, 2500)
         return () => window.clearTimeout(timer)
-    }, [onStartExit])
+    }, [onExited])
 
     return (
         <div
             role="status"
             aria-live="polite"
             onAnimationEnd={(e) => {
-                if (exiting && e.target === e.currentTarget) onExited()
+                if (e.target === e.currentTarget) onExited()
             }}
-            className={`fixed inset-0 z-[9000] bg-bg grid-bg overflow-hidden ${exiting ? 'wall-exit-up' : ''}`}
+            className="wall-exit-up fixed inset-0 z-[9000] bg-bg grid-bg overflow-hidden flex flex-col justify-center sm:justify-start"
         >
-            <header className={`${PAGE_X} pt-14 sm:pt-10 pb-10`}>
+            <header className={`${PAGE_X} pb-24 sm:pt-10 sm:pb-10`}>
                 <div className="self-start w-fit max-w-full">
                     <SparkleHover>
                         <h1
-                            aria-label={LINES.join(' ')}
-                            className={`${TITLE} !leading-[1.02]`}
+                            aria-label="your song is on the wall."
+                            className="font-normal font-brand italic text-fg leading-[1.02] tracking-tight text-[clamp(3.75rem,20vw,5.5rem)] sm:text-[clamp(2.75rem,11vw,6rem)] lg:text-[length:min(calc((100vw_-_22rem)/7.8),11rem)]"
                         >
                             <span aria-hidden="true" className="block whitespace-nowrap">
-                                <TypeText text={LINES[0]} start={START_LINE_1} step={STEP} />
+                                <TypeText text="your song" start={START_1} step={STEP} />
+                                <span className="hidden sm:inline">
+                                    <TypeText text=" is" start={START_2} step={STEP} />
+                                </span>
+                            </span>
+                            <span aria-hidden="true" className="block whitespace-nowrap sm:hidden">
+                                <TypeText text="is on" start={START_2} step={STEP} />
                             </span>
                             <span aria-hidden="true" className="block whitespace-nowrap">
-                                <TypeText text={LINES[1]} start={START_LINE_2} step={STEP} />
+                                <span className="hidden sm:inline">
+                                    <TypeText text="on " start={START_3} step={STEP} />
+                                </span>
+                                <TypeText text="the wall." start={START_4} step={STEP} />
                             </span>
                         </h1>
                     </SparkleHover>

@@ -13,28 +13,24 @@ const About = lazy(() => import('./pages/About'))
 export default function App() {
   const { pathname } = useLocation()
   const navigate = useNavigate()
-  const [wallPhase, setWallPhase] = useState<'idle' | 'hold' | 'exit'>('idle')
+  const [showingWall, setShowingWall] = useState(false)
   const [lastPathname, setLastPathname] = useState(pathname)
 
   const handleSubmitted = useCallback(() => {
     window.scrollTo({ top: 0, behavior: 'instant' })
-    setWallPhase('hold')
-    navigate('/', { replace: true })
+    setShowingWall(true)
+    navigate('/', { replace: true, state: { highlightNewest: true } })
   }, [navigate])
 
-  const handleStartExit = useCallback(() => {
-    setWallPhase((phase) => (phase === 'hold' ? 'exit' : phase))
-  }, [])
-
   const handleExited = useCallback(() => {
-    setWallPhase('idle')
+    setShowingWall(false)
   }, [])
 
   if (pathname !== lastPathname) {
     setLastPathname(pathname)
     // dismiss overlay only if the user navigates away from home mid-celebration
-    if (wallPhase !== 'idle' && lastPathname === '/' && pathname !== '/') {
-      setWallPhase('idle')
+    if (showingWall && lastPathname === '/' && pathname !== '/') {
+      setShowingWall(false)
     }
   }
 
@@ -52,22 +48,13 @@ export default function App() {
     <>
       <TwinklingSparkles />
       <NavBar />
-      {wallPhase !== 'idle' ? (
-        <div className="h-[100svh] overflow-hidden">
-          <div className={wallPhase === 'exit' ? 'wall-home-enter min-h-[100svh]' : ''}>
-            {routes}
-          </div>
+      {/* keep the same wrapper tree at all times so ending the transition never remounts Home */}
+      <div className={showingWall ? 'h-[100svh] overflow-hidden' : undefined}>
+        <div className={showingWall ? 'wall-home-enter min-h-[100svh]' : undefined}>
+          {routes}
         </div>
-      ) : (
-        routes
-      )}
-      {wallPhase !== 'idle' && (
-        <SuccessWall
-          exiting={wallPhase === 'exit'}
-          onStartExit={handleStartExit}
-          onExited={handleExited}
-        />
-      )}
+      </div>
+      {showingWall && <SuccessWall onExited={handleExited} />}
     </>
   )
 }
