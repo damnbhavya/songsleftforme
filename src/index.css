@@ -597,8 +597,28 @@ input:focus-visible {
 @keyframes modalDropOut { to { opacity: 0; transform: translateY(16px) scale(0.92); } }
 @keyframes navLeave { to { opacity: 0; transform: scale(0.6); } }
 
+/* ─── Success wall -> Home push transition ─── */
+.wall-exit-up {
+  will-change: transform;
+  animation: wallSlideUp 0.85s cubic-bezier(0.76, 0, 0.24, 1) forwards;
+}
+.wall-home-enter {
+  will-change: transform;
+  background-color: var(--color-bg);
+  animation: wallHomeUp 0.85s cubic-bezier(0.76, 0, 0.24, 1) both;
+}
+@keyframes wallSlideUp {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(0, -100svh, 0); }
+}
+@keyframes wallHomeUp {
+  from { transform: translate3d(0, 100svh, 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .modal-closing, .modal-closing > div, .nav-leave { animation-duration: 0.01ms !important; }
+  .wall-exit-up, .wall-home-enter { animation-duration: 0.01ms !important; }
 }
 
 /* ─── About: typewriter ─── */

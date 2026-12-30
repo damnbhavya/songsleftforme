@@ -1,6 +1,5 @@
 import { PAGE_X, CTA } from '../lib/ui'
 import { useState, useCallback } from 'react'
-import { useNavigate } from 'react-router-dom'
 import DOMPurify from 'dompurify'
 import { supabase } from '../lib/supabase'
 import { isValidSpotifyUrl, type SpotifyTrack } from '../lib/spotify'
@@ -19,8 +18,11 @@ function isMissingColumnError(error: { code?: string; message?: string }): boole
     return /could not find the '.*' column|column .* does not exist/i.test(error.message || '')
 }
 
-export default function Create() {
-    const navigate = useNavigate()
+interface CreateProps {
+    onSubmitted: () => void
+}
+
+export default function Create({ onSubmitted }: CreateProps) {
     const [recipientName, setRecipientName] = useState('')
     const [message, setMessage] = useState('')
     const [selectedTrack, setSelectedTrack] = useState<SpotifyTrack | null>(null)
@@ -28,7 +30,6 @@ export default function Create() {
     const [fallbackArt, setFallbackArt] = useState<string | null>(null)
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [submitError, setSubmitError] = useState<string | null>(null)
-    const [submitSuccess, setSubmitSuccess] = useState(false)
 
     const spotifyUrl = selectedTrack?.url || ''
     const songTitle = selectedTrack
@@ -116,26 +117,13 @@ export default function Create() {
                 throw new Error(error.message || 'Database error')
             }
 
-            setSubmitSuccess(true)
-            setTimeout(() => {
-                navigate('/')
-            }, 4000)
+            onSubmitted()
         } catch (err: unknown) {
             console.error('Submit error:', err)
             setSubmitError('Something went wrong. Please try again.')
         } finally {
             setIsSubmitting(false)
         }
-    }
-
-    if (submitSuccess) {
-        return (
-            <div className="min-h-screen grid-bg flex items-center justify-center px-6">
-                <h2 className="font-brand italic text-5xl sm:text-6xl text-fg text-center animate-fade-up">
-                    your song is on the wall.
-                </h2>
-            </div>
-        )
     }
 
     return (
