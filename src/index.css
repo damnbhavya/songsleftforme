@@ -514,11 +514,32 @@ input:focus-visible {
 }
 
 /* ─── Nav Bar ─── */
-.app-nav { animation: navDrop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.app-nav,
+.nav-menu {
+  background-color: var(--color-card-bg);
+  border: 1px solid color-mix(in srgb, var(--color-fg-dark) 18%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 8px 28px rgba(0, 0, 0, 0.14),
+    0 1px 4px rgba(0, 0, 0, 0.1);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .app-nav,
+  .nav-menu {
+    background-color: color-mix(
+      in srgb,
+      color-mix(in srgb, var(--color-card-bg) 82%, var(--color-bg)) 72%,
+      transparent
+    );
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    backdrop-filter: blur(18px) saturate(160%);
+  }
+}
+.app-nav { animation: navRise 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
 .nav-item { transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.2s; }
 .nav-item:hover { transform: translateY(-2px) scale(1.04); }
 .nav-item:active { transform: scale(0.9); }
-.nav-wrap { top: calc(env(safe-area-inset-top, 0px) + 1.5rem); }
+.nav-wrap { bottom: calc(env(safe-area-inset-bottom, 0px) + 1rem); }
 /* names are hidden on phones and always shown from tablet width up */
 .nav-label { display: none; }
 @media (min-width: 640px) {
@@ -526,23 +547,13 @@ input:focus-visible {
 }
 .nav-pop { animation: navPop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) backwards; }
 
-@keyframes navDrop { from { opacity: 0; transform: translateY(-24px); } }
+@keyframes navRise { from { opacity: 0; transform: translateY(24px); } }
 @keyframes navPop { from { opacity: 0; transform: scale(0.6); } }
 
-/* phones: nav sits at the bottom */
-@media (max-width: 639px) {
-  .nav-wrap { top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 0.625rem); }
-  .app-nav { animation-name: navRise; }
-}
-@keyframes navRise { from { opacity: 0; transform: translateY(24px); } }
-
-/* theme tray open / close */
-.nav-menu { transform-origin: top center; }
+/* theme tray open / close (opens upward above the bottom nav) */
+.nav-menu { transform-origin: bottom center; --menu-shift: 10px; }
 .nav-menu-in { animation: menuIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
 .nav-menu-out { animation: menuOut 0.2s ease-in forwards; pointer-events: none; }
-@media (max-width: 639px) {
-  .nav-menu { transform-origin: bottom center; --menu-shift: 10px; }
-}
 @keyframes menuIn { from { opacity: 0; transform: translateY(var(--menu-shift, -10px)) scale(0.85); } }
 @keyframes menuOut { to { opacity: 0; transform: translateY(var(--menu-shift, -10px)) scale(0.85); } }
 
@@ -552,7 +563,19 @@ input:focus-visible {
   .nav-menu-in, .nav-menu-out { animation-duration: 0.01ms; }
 }
 
-.theme-dark .app-nav { border: 1px solid rgba(255, 255, 255, 0.1); }
+.theme-dark .app-nav,
+.theme-dark .nav-menu {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 8px 32px rgba(0, 0, 0, 0.35);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .theme-dark .app-nav,
+  .theme-dark .nav-menu {
+    background-color: color-mix(in srgb, var(--color-card-bg) 62%, transparent);
+  }
+}
 
 .theme-newsprint .app-nav,
 .theme-newsprint .nav-item,
@@ -560,6 +583,12 @@ input:focus-visible {
 .theme-newsprint .nav-menu button { border-radius: 0 !important; }
 .theme-newsprint .app-nav,
 .theme-newsprint .nav-menu { border: 1px solid #1A1A1A; box-shadow: 4px 4px 0 #1A1A1A; }
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .theme-newsprint .app-nav,
+  .theme-newsprint .nav-menu {
+    background-color: color-mix(in srgb, #EAE2D3 72%, transparent);
+  }
+}
 
 /* ─── Modal exit ─── */
 .modal-closing { animation: modalFadeOut 0.22s ease forwards !important; pointer-events: none; }

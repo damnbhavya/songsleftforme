@@ -84,47 +84,49 @@ export default function NavBar() {
 
     return (
         <div className="nav-wrap fixed inset-x-0 z-[10001] flex justify-center px-2 pointer-events-none">
-            <nav aria-label="Main" className="app-nav pointer-events-auto relative flex items-center gap-2.5 sm:gap-1 p-2 rounded-[999px] bg-card-bg shadow-[0_0_16px_rgba(0,0,0,0.14)]">
-                {modal ? (
-                    <>
-                        <button key="close" type="button" onClick={modal.close} aria-label="Close" className={`${ITEM} ${IDLE} ${motion}`}>
-                            <Content icon={Cancel01Icon} label="close" />
-                        </button>
-                        <button key="square" type="button" onClick={() => modal.setRatio('1:1')} aria-label="Square"
-                            aria-pressed={modal.ratio === '1:1'} className={`${ITEM} ${modal.ratio === '1:1' ? ACTIVE : IDLE} ${motion}`}>
-                            <Content icon={SquareIcon} label="square" />
-                        </button>
-                        <button key="story" type="button" onClick={() => modal.setRatio('9:16')} aria-label="Story"
-                            aria-pressed={modal.ratio === '9:16'} className={`${ITEM} ${modal.ratio === '9:16' ? ACTIVE : IDLE} ${motion}`}>
-                            <Content icon={SmartPhone01Icon} label="story" />
-                        </button>
-                        {modal.hasMessage && (
-                            <button key="message" type="button" onClick={modal.toggleMessage}
-                                aria-label={modal.showMessage ? 'Hide message' : 'Show message'} className={`${ITEM} ${IDLE} ${motion}`}>
-                                <Content icon={modal.showMessage ? ViewIcon : ViewOffIcon} label={modal.showMessage ? 'message' : 'hidden'} />
+            <div className="relative">
+                <nav aria-label="Main" className="app-nav pointer-events-auto relative flex items-center gap-2.5 sm:gap-1 p-2 rounded-[999px]">
+                    {modal ? (
+                        <>
+                            <button key="close" type="button" onClick={modal.close} aria-label="Close" className={`${ITEM} ${IDLE} ${motion}`}>
+                                <Content icon={Cancel01Icon} label="close" />
                             </button>
-                        )}
-                    </>
-                ) : (
-                    PAGES.map(({ to, label, icon }) => (
-                        <Link key={to} to={to} aria-label={label} aria-current={pathname === to ? 'page' : undefined}
-                            className={`${ITEM} ${pathname === to ? ACTIVE : IDLE} nav-pop`}>
-                            <Content icon={icon} label={label} />
-                        </Link>
-                    ))
-                )}
+                            <button key="square" type="button" onClick={() => modal.setRatio('1:1')} aria-label="Square"
+                                aria-pressed={modal.ratio === '1:1'} className={`${ITEM} ${modal.ratio === '1:1' ? ACTIVE : IDLE} ${motion}`}>
+                                <Content icon={SquareIcon} label="square" />
+                            </button>
+                            <button key="story" type="button" onClick={() => modal.setRatio('9:16')} aria-label="Story"
+                                aria-pressed={modal.ratio === '9:16'} className={`${ITEM} ${modal.ratio === '9:16' ? ACTIVE : IDLE} ${motion}`}>
+                                <Content icon={SmartPhone01Icon} label="story" />
+                            </button>
+                            {modal.hasMessage && (
+                                <button key="message" type="button" onClick={modal.toggleMessage}
+                                    aria-label={modal.showMessage ? 'Hide message' : 'Show message'} className={`${ITEM} ${IDLE} ${motion}`}>
+                                    <Content icon={modal.showMessage ? ViewIcon : ViewOffIcon} label={modal.showMessage ? 'message' : 'hidden'} />
+                                </button>
+                            )}
+                        </>
+                    ) : (
+                        PAGES.map(({ to, label, icon }) => (
+                            <Link key={to} to={to} aria-label={label} aria-current={pathname === to ? 'page' : undefined}
+                                className={`${ITEM} ${pathname === to ? ACTIVE : IDLE} nav-pop`}>
+                                <Content icon={icon} label={label} />
+                            </Link>
+                        ))
+                    )}
 
-                <button ref={toggleRef} type="button" onClick={() => setOpen((v) => !v)} aria-label="Change theme" aria-expanded={open}
-                    className={`${ITEM} ${open ? ACTIVE : IDLE}`}>
-                    <Content icon={BrushCleaningIcon} label="theme" />
-                </button>
+                    <button ref={toggleRef} type="button" onClick={() => setOpen((v) => !v)} aria-label="Change theme" aria-expanded={open}
+                        className={`${ITEM} ${open ? ACTIVE : IDLE}`}>
+                        <Content icon={BrushCleaningIcon} label="theme" />
+                    </button>
+                </nav>
 
                 {menuMounted && (
                     <div ref={menuRef}
                         onAnimationEnd={(e) => {
                             if (!open && e.target === e.currentTarget) setMenuMounted(false)
                         }}
-                        className={`nav-menu ${open ? 'nav-menu-in' : 'nav-menu-out'} absolute bottom-full mb-3 sm:bottom-auto sm:mb-0 sm:top-full sm:mt-3 left-1/2 -translate-x-1/2 w-max grid grid-cols-6 gap-2.5 p-4 rounded-3xl bg-card-bg shadow-2xl`}>
+                        className={`nav-menu ${open ? 'nav-menu-in' : 'nav-menu-out'} pointer-events-auto absolute bottom-full mb-3 left-1/2 -translate-x-1/2 w-max grid grid-cols-6 gap-2.5 p-4 rounded-3xl`}>
                         {themes.map((t) => (
                             <button key={t.name} type="button" onClick={() => pick(t)} title={t.name}
                                 aria-label={`Switch to ${t.name} theme`} aria-pressed={themeName === t.name}
@@ -134,7 +136,7 @@ export default function NavBar() {
                         ))}
                     </div>
                 )}
-            </nav>
+            </div>
         </div>
     )
 }

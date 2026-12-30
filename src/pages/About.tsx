@@ -1,4 +1,4 @@
-import { CTA } from '../lib/ui'
+import { CTA, PAGE_X } from '../lib/ui'
 import { Link } from 'react-router-dom'
 import { SparkleHover } from '../components/TwinklingSparkles'
 import TypeText from '../components/TypeText'
@@ -52,7 +52,7 @@ const body = (i: number) => <TypeText text={BODY[i]} start={BODY_AT[i]} step={BO
 const revealAfter = (seconds: number) => ({ '--reveal-delay': `${seconds}s` }) as React.CSSProperties
 
 // side padding on large screens keeps text clear of the floating buttons
-const SCREEN_CLASS = 'min-h-full snap-start flex flex-col px-6 sm:px-24 lg:px-44 justify-center pt-14 sm:pt-40 lg:pt-24 pb-28 sm:pb-20 lg:pb-32'
+const SCREEN_CLASS = `min-h-full snap-start flex flex-col ${PAGE_X} justify-start pt-14 sm:pt-10 pb-28 sm:pb-32`
 
 export default function About() {
     const [howRef, howInView] = useInView<HTMLElement>()

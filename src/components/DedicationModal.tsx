@@ -225,7 +225,7 @@ export default function DedicationModal({ data, onClose }: DedicationModalProps)
             role="dialog"
             aria-label={`Dedication card for ${data.recipientName}`}
             onClick={requestClose}
-            className={`${closing ? 'modal-closing ' : ''}dedication-modal-backdrop fixed inset-0 z-[10000] bg-black/65 backdrop-blur-md flex flex-col items-center justify-center p-4 pb-28 sm:p-6 sm:pt-28 animate-fade-in`}
+            className={`${closing ? 'modal-closing ' : ''}dedication-modal-backdrop fixed inset-0 z-[10000] bg-black/65 backdrop-blur-md flex flex-col items-center justify-center p-4 pb-28 sm:p-6 sm:pb-28 animate-fade-in`}
         >
             {/* Modal inner stack */}
             <div

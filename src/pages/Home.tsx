@@ -107,7 +107,7 @@ export default function Home() {
             )}
 
             {/* hero */}
-            <header className={`${PAGE_X} relative z-10 pt-14 sm:pt-40 lg:pt-28 pb-10 animate-fade-up`}>
+            <header className={`${PAGE_X} relative z-10 pt-14 sm:pt-10 pb-10 animate-fade-up`}>
                 <FitTitle text="songs left for me" />
 
                 <div className="mt-10 flex flex-col xl:flex-row xl:items-center gap-3">
@@ -130,7 +130,7 @@ export default function Home() {
             </header>
 
             {/* feed */}
-            <section className={`${PAGE_X} pb-28 animate-fade-up delay-3`}>
+            <section className={`${PAGE_X} pb-28 sm:pb-32 animate-fade-up delay-3`}>
                 {isLoading ? (
                     <FeedSkeleton />
                 ) : error ? (

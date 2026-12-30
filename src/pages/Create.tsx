@@ -140,11 +140,11 @@ export default function Create() {
 
     return (
         <div className="min-h-screen grid-bg">
-            <header className={`${PAGE_X} pt-14 sm:pt-40 lg:pt-28 pb-10 animate-fade-up`}>
+            <header className={`${PAGE_X} pt-14 sm:pt-10 pb-10 animate-fade-up`}>
                 <FitTitle text="dedicate a song" />
             </header>
 
-            <form onSubmit={handleSubmit} className={`${PAGE_X} pb-28`}>
+            <form onSubmit={handleSubmit} className={`${PAGE_X} pb-28 sm:pb-32`}>
               <div className="grid gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] xl:gap-6">
                 {/* questions — z-20 keeps the song results above what follows */}
                 <div className="relative z-20 min-w-0 space-y-4 rounded-3xl bg-card-bg text-fg-dark shadow-card p-5 sm:p-6 animate-fade-up delay-1">
